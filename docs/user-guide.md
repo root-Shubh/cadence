@@ -14,6 +14,7 @@ and the metabolic estimates. (Coming in a later release.)
 
 Steps, distance and calories for the current day. Press Record to start counting; counting carries
 on with the phone locked and restarts by itself after a reboot.
+Pressing Record while counting asks before it stops. When counting is off, Today says so.
 
 **Carry the phone in a pocket or on your arm.** The phone's step sensor looks for the swing of a
 walking body. Held steady in front of you, it often does not recognise the steps and counts
