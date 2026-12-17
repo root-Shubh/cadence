@@ -61,4 +61,22 @@ class CountingStatusTest {
         val seventeenFortySix = java.time.LocalDateTime.of(2026, 11, 18, 17, 46).toInstant(ZoneOffset.UTC).toEpochMilli()
         assertEquals("Idle since 17:46", describeCountingStatus(CountingStatus.Idle(seventeenFortySix), utc))
     }
+
+    @Test
+    fun oneRecordPressNeverStopsCountingWithoutAsking() {
+        assertEquals(RecordPress.CONFIRM_STOP, recordPress(isRunning = true))
+        assertEquals(RecordPress.START, recordPress(isRunning = false))
+    }
+
+    @Test
+    fun countingSwitchedOffIsSaidPlainly() {
+        val status = countingStatus(true, true, 1_000L, 2_000L, countingOff = true)
+        assertEquals("Counting is off. Press Record to start.", describeCountingStatus(status))
+    }
+
+    @Test
+    fun missingPermissionStillComesBeforeOff() {
+        val status = countingStatus(false, true, null, 2_000L, countingOff = true)
+        assertEquals(CountingStatus.NoPermission, status)
+    }
 }
