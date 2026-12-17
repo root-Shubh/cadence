@@ -78,6 +78,11 @@ import com.cadence.steps.StepCounterService
 import com.cadence.steps.StepSensorState
 import com.cadence.steps.resumeCountingIfNeeded
 import com.cadence.steps.setCountingOn
+import com.cadence.steps.RecordPress
+import com.cadence.steps.recordPress
+import com.cadence.steps.isCountingOn
+import com.cadence.steps.isCountingRunning
+import com.cadence.ui.StopCountingDialog
 import com.cadence.steps.StepTrackingSource
 import com.cadence.steps.countingStatus
 import com.cadence.steps.describeCountingStatus
@@ -278,7 +283,7 @@ class MainActivity : ComponentActivity() {
                 val learnedStrideCm = remember(liveTracking) { StrideStore(applicationContext).usableCm() }
                 // Goals with weekly and monthly values filled in from the daily goal.
                 val eff = effectiveGoals(goals)
-                val countingStatusText by produceState<String?>(initialValue = null, trackingActive) {
+                val countingStatusText by produceState<String?>(initialValue = null, trackingActive, liveTracking) {
                     while (true) {
                         value = currentCountingStatusText()
                         delay(5_000L)
@@ -317,13 +322,14 @@ class MainActivity : ComponentActivity() {
                 ) { granted ->
                     if (granted) startTracking()
                 }
-                // Turns recording off, or on through the same permission and sensor checks as Start.
+                // True while the app is asking whether to stop counting.
+                var confirmStop by remember { mutableStateOf(false) }
+                // Turns recording off after a confirmation, or on through the same permission and sensor checks as Start.
                 val toggleRecording: () -> Unit = {
                     // Recording means the service is really counting, the same state the button shows.
                     // A stale flag must not turn the press into a stop, or a running service into a start.
-                    if (LiveSteps.tracking.value) {
-                        setCountingOn(applicationContext, false)
-                        trackingActive = false
+                    if (recordPress(LiveSteps.tracking.value) == RecordPress.CONFIRM_STOP) {
+                        confirmStop = true
                     } else if (hasActivityRecognition()) {
                         startTracking()
                     } else {
@@ -335,6 +341,15 @@ class MainActivity : ComponentActivity() {
                     VehicleAlert.dismiss()
                     NotificationManagerCompat.from(this@MainActivity).cancel(VEHICLE_NOTIFICATION_ID)
                 })
+
+                if (confirmStop) StopCountingDialog(
+                    onStop = {
+                        confirmStop = false
+                        setCountingOn(applicationContext, false)
+                        trackingActive = false
+                    },
+                    onKeep = { confirmStop = false },
+                )
 
                 if (showOnboarding) OnboardingFlow(
                     onSaveProfile = { state ->
@@ -535,6 +550,7 @@ class MainActivity : ComponentActivity() {
             hasSensor = stepSensorState(this) is StepSensorState.Available,
             lastEventMillis = lastEvent,
             nowMillis = System.currentTimeMillis(),
+            countingOff = !isCountingOn(this) && !isCountingRunning(),
         )
         return describeCountingStatus(status)
     }

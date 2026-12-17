@@ -40,3 +40,17 @@ Never commit keystores, `keystore.properties`, tokens or `.env` files. The
 - `develop`: integration branch for all feature work.
 - `qa`, `staging`, `release`, `master`: promotion stages, updated only by PR.
 - `feature-STEPW-<n>`: one per Jira ticket. Delete after it merges.
+
+## Cross-platform layer (`web/`)
+
+Cadence is moving to one codebase for Android and iOS (epic STEPW-69). Until the
+new app matches the Android app, both live in this repository.
+
+- The Kotlin app in `app/` is still the shipped app. Do not change its behaviour
+  as part of the move.
+- `web/src/domain` is plain TypeScript with no platform imports. A formula change
+  in Kotlin must be made in both places, with the same test in both.
+- Device features (sensors, permissions, files) are reached only through the
+  contracts in `web/src/platform`. Screens never import Capacitor plugins directly.
+- Checks: `cd web && npm install && npm run typecheck && npm test`. CI runs them
+  as the `Web layer (Node 22)` job.

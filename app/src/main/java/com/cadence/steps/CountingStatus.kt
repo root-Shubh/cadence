@@ -13,6 +13,9 @@ sealed class CountingStatus {
     /** The device has no step counter. */
     object NoSensor : CountingStatus()
 
+    /** The user has switched counting off. */
+    object Off : CountingStatus()
+
     /** The service runs but no sensor event has arrived yet. */
     object WaitingForSteps : CountingStatus()
 
@@ -36,9 +39,11 @@ fun countingStatus(
     hasSensor: Boolean,
     lastEventMillis: Long?,
     nowMillis: Long,
+    countingOff: Boolean = false,
 ): CountingStatus = when {
     !hasPermission -> CountingStatus.NoPermission
     !hasSensor -> CountingStatus.NoSensor
+    countingOff -> CountingStatus.Off
     lastEventMillis == null -> CountingStatus.WaitingForSteps
     nowMillis - lastEventMillis <= CountingStatus.COUNTING_WINDOW_MILLIS ->
         CountingStatus.Counting(lastEventMillis)
@@ -50,6 +55,7 @@ fun describeCountingStatus(status: CountingStatus, zone: ZoneId = ZoneId.systemD
     when (status) {
         CountingStatus.NoPermission -> "Physical activity permission is off"
         CountingStatus.NoSensor -> "This phone has no step counter"
+        CountingStatus.Off -> "Counting is off. Press Record to start."
         CountingStatus.WaitingForSteps -> "Waiting for your first step"
         is CountingStatus.Counting -> "Counting"
         is CountingStatus.Idle -> {
@@ -59,3 +65,9 @@ fun describeCountingStatus(status: CountingStatus, zone: ZoneId = ZoneId.systemD
             "Idle since $time"
         }
     }
+
+/** What a press on the Record button does. Stopping always asks first (STEPW-68). */
+enum class RecordPress { START, CONFIRM_STOP }
+
+fun recordPress(isRunning: Boolean): RecordPress =
+    if (isRunning) RecordPress.CONFIRM_STOP else RecordPress.START
