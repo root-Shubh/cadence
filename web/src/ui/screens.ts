@@ -30,7 +30,8 @@ function countingNotice(m: Model): string {
     return `<p class="notice" role="status">This device has no step counter, so steps cannot be counted here. Step counting works in the Android and iOS apps.</p>`;
   }
   if (m.counting.permission !== "granted") {
-    return `<p class="notice" role="status">Cadence needs permission to count steps.</p>`;
+    const denied = m.counting.permission === "denied";
+    return `<div class="notice" role="status" id="permission-notice"><p>${denied ? "Step counting is blocked. Allow it in your phone's settings for Cadence, then try again." : "Cadence needs permission to count steps."}</p><button class="primary" data-action="allow-steps">${denied ? "Try again" : "Allow step counting"}</button></div>`;
   }
   return "";
 }
