@@ -6,7 +6,11 @@ import { selectStepCounter, type CapacitorLike } from "./platform/nativeSteps.ts
 import { exportCsv, importCsv, loadSampleData, saveGoals, saveProfile } from "./ui/actions.ts";
 import { localIsoDate } from "./ui/format.ts";
 import { loadModel, type Tab } from "./ui/model.ts";
-import { EMPTY_FORM, renderProfile, renderShell, renderToday, renderTrend, type ProfileForm } from "./ui/screens.ts";
+import { buildGpx, RouteStore } from "./data/routes.ts";
+import { createWebLocationSource } from "./platform/location.ts";
+import { RouteSession } from "./ui/routeSession.ts";
+import { createWidgetSync, widgetContent, type WidgetPlugin } from "./ui/widgetContent.ts";
+import { EMPTY_FORM, IDLE_ROUTE, renderProfile, renderRoute, renderShell, renderToday, renderTrend, type ProfileForm } from "./ui/screens.ts";
 
 const storage = new WebStorage(window.localStorage);
 // Inside the Android or iOS app Capacitor provides the native counter; a browser cannot count steps.
@@ -16,11 +20,20 @@ const root = document.getElementById("app")!;
 let tab: Tab = "today";
 let windowDays: 7 | 30 = 7;
 let form: ProfileForm = EMPTY_FORM;
+const location = createWebLocationSource(navigator.geolocation);
+let session: RouteSession | null = null;
+let routeMessage: string | null = null;
+// The Home Screen widget exists only inside the native app; elsewhere there is nothing to update.
+const cap = (window as unknown as { Capacitor?: CapacitorLike }).Capacitor;
+const syncWidget = createWidgetSync(cap?.isNativePlatform?.() === true && cap.registerPlugin ? cap.registerPlugin<WidgetPlugin>("CadenceWidget") : null);
 
 async function render(): Promise<void> {
   const m = await loadModel(storage, stepCounter, localIsoDate(new Date()));
-  const body = tab === "today" ? renderToday(m) : tab === "trend" ? renderTrend(m, windowDays) : renderProfile(m, form);
+  const route = renderRoute(m, session?.live() ?? IDLE_ROUTE, location !== null, session?.error ?? routeMessage);
+  const body = tab === "today" ? renderToday(m) : tab === "trend" ? renderTrend(m, windowDays) : tab === "route" ? route : renderProfile(m, form);
+  // Do not rebuild the page under a typing cursor; the Route screen updates as fixes arrive.
   root.innerHTML = renderShell(tab, body);
+  void syncWidget(widgetContent(m.stepsToday, m.goals.dailySteps));
 }
 
 function fields(formEl: HTMLFormElement): Record<string, string> {
@@ -51,6 +64,26 @@ root.addEventListener("click", (ev) => {
     case "allow-steps":
       void stepCounter.requestPermission().then(async (r) => { if (r.status === "granted") await stepCounter.start(); await render(); });
       return;
+    case "route-start":
+      if (location) { routeMessage = null; session = new RouteSession(location, Date.now, () => { if (tab === "route") void render(); }); void render(); }
+      return;
+    case "route-stop": {
+      const saved = session?.finish(new RouteStore(storage), crypto.randomUUID()) ?? false;
+      routeMessage = saved ? "Route saved." : "Not enough movement to save a route.";
+      session = null;
+      return void render();
+    }
+    case "delete-route": new RouteStore(storage).delete(el.dataset["id"] ?? ""); routeMessage = "Route deleted."; return void render();
+    case "export-route": {
+      const route = new RouteStore(storage).list().find((r) => r.id === el.dataset["id"]);
+      if (!route) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([buildGpx(route, `Cadence route ${new Date(route.startedAtMs).toISOString()}`)], { type: "application/gpx+xml" }));
+      a.download = `cadence-route-${new Date(route.startedAtMs).toISOString().slice(0, 10)}.gpx`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      return;
+    }
     case "tab": return go(el.dataset["tab"] as Tab);
     case "window": windowDays = el.dataset["days"] === "30" ? 30 : 7; return void render();
     case "add-profile": return attempt(() => void profiles.addProfile(input("new-name")), "Profile added.");

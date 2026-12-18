@@ -120,6 +120,77 @@ try {
   assert.equal(await pg.inputValue("[name=height]"), "170");
   await shot("8-profile-two.png"); step("second profile; names are shown as text; switching works");
 
+  // Route recording with an emulated GPS (a real browser geolocation path).
+  await ctx.grantPermissions(["geolocation"]);
+  const at = (lat, accuracy = 5) => ctx.setGeolocation({ latitude: lat, longitude: 72.8, accuracy });
+  await at(19.0);
+  await pg.click("[data-tab=route]");
+  await pg.waitForSelector("#route-start");
+  assert.match(await text("#no-routes"), /No saved routes/);
+  await pg.click("#route-start");
+  await pg.waitForSelector("#route-stop");
+  await pg.waitForFunction(() => document.getElementById("route-points")?.textContent === "1");
+  await pg.waitForTimeout(2200);
+  await at(19.0001); // about 11 m north
+  await pg.waitForFunction(() => document.getElementById("route-points")?.textContent === "2");
+  await pg.waitForTimeout(2200);
+  await at(19.0002);
+  await pg.waitForFunction(() => document.getElementById("route-points")?.textContent === "3");
+  await pg.waitForTimeout(1200);
+  await at(19.00021); // 1 m of drift: ignored
+  await pg.waitForFunction(() => /1 ignored/.test(document.getElementById("screen-route")?.textContent ?? ""));
+  await pg.waitForTimeout(1200);
+  await at(19.0003, 200); // too inaccurate: ignored
+  await pg.waitForFunction(() => /2 ignored/.test(document.getElementById("screen-route")?.textContent ?? ""));
+  assert.equal(await text("#route-distance"), "22 m");
+  await shot("12-route-recording.png");
+  await pg.click("#route-stop");
+  await pg.waitForSelector("#route-message");
+  assert.equal(await text("#route-message"), "Route saved.");
+  assert.equal(await pg.locator(".route").count(), 1);
+  assert.match(await text(".route"), /22 m in 0:0[4-9]/);
+  await shot("13-route-saved.png");
+  const [gpx] = await Promise.all([pg.waitForEvent("download"), pg.click("[data-action=export-route]")]);
+  await gpx.saveAs(OUT + "route.gpx");
+  const gpxText = readFileSync(OUT + "route.gpx", "utf8");
+  assert.match(gpx.suggestedFilename(), /^cadence-route-\d{4}-\d{2}-\d{2}\.gpx$/);
+  assert.equal((gpxText.match(/<trkpt /g) ?? []).length, 3);
+  // Stopping with almost nothing recorded saves nothing.
+  await at(19.0);
+  await pg.click("#route-start");
+  await pg.waitForSelector("#route-stop");
+  await pg.waitForFunction(() => document.getElementById("route-points")?.textContent === "1");
+  await pg.click("#route-stop");
+  await pg.waitForFunction(() => /Not enough movement/.test(document.getElementById("route-message")?.textContent ?? ""));
+  assert.equal(await pg.locator(".route").count(), 1);
+  await pg.click("[data-action=delete-route]");
+  await pg.waitForSelector("#no-routes");
+  step("route: record with GPS, jitter and inaccurate fixes ignored, save, GPX export, short route not saved, delete");
+
+  // A denied location is explained in words.
+  const denied = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const dp = await denied.newPage();
+  await dp.goto(`http://127.0.0.1:${PORT}/`);
+  await dp.click("[data-tab=route]");
+  await dp.waitForSelector("#route-start");
+  await dp.click("#route-start");
+  await dp.waitForSelector("#route-message", { timeout: 8000 }).catch(() => {});
+  await dp.waitForFunction(() => /blocked|not available|too long|Could not/.test(document.getElementById("screen-route")?.textContent ?? ""), null, { timeout: 8000 });
+  await denied.close();
+  step("route: denied location is explained");
+
+  // Debug panel.
+  await pg.click("[data-tab=profile]");
+  await pg.waitForSelector("#debug-panel");
+  await pg.click("#debug-panel summary");
+  const dbg = await text("#debug-panel");
+  assert.match(dbg, /Step counter\s+not available/);
+  assert.match(dbg, /Profiles\s+2/);
+  assert.match(dbg, /Days of history\s+30/);
+  assert.match(dbg, /cadence\.history\s+[\d,]+ characters/);
+  await shot("14-debug-panel.png");
+  step("debug panel shows counter state and what is stored");
+
   // A phone: Capacitor injects window.Capacitor with a native StepCounter plugin.
   const phone = await ctx.newPage();
   const phoneProblems = [];
@@ -137,7 +208,7 @@ try {
     window.__fake = state;
     window.Capacitor = {
       isNativePlatform: () => true,
-      registerPlugin: () => ({
+      registerPlugin: (name) => name === "CadenceWidget" ? { update: async (c) => { (window.__widget ??= []).push(c); } } : ({
         isAvailable: async () => ({ available: true }),
         checkPermission: async () => ({ status: state.permission }),
         requestPermission: async () => { state.permission = "granted"; sessionStorage.setItem("fakePerm", "granted"); return { status: "granted" }; },
@@ -159,6 +230,10 @@ try {
   await phone.evaluate(() => { window.__fake.value += 1234; });
   await phone.waitForFunction(() => document.getElementById("steps-today")?.textContent === "1,234", null, { timeout: 8000 });
   await phone.screenshot({ path: OUT + "11-phone-counting.png" });
+  const widget = await phone.evaluate(() => window.__widget.at(-1));
+  assert.equal(widget.title, "1,234 steps");
+  assert.equal(widget.subtitle, "15% of 8,000"); // the daily goal saved earlier in this browser profile
+  assert.equal(widget.steps, 1234);
   await phone.reload();
   await phone.waitForSelector("#steps-today");
   assert.equal(await phone.innerText("#steps-today"), "1,234"); // survives a restart

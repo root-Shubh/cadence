@@ -1,4 +1,4 @@
-# Native plugins (STEPW-73 and STEPW-74)
+# Native plugins (STEPW-73 steps, STEPW-74 widgets and routes)
 
 These are plain source files for the Capacitor `StepCounter` plugin and, later, the widgets and
 location. **They have never been compiled or run.** They were written in a session with no Android
@@ -48,3 +48,40 @@ iOS:
 3. Walk 100 steps, reopen or wait 5 seconds: Today rises by about 100.
 4. Force-stop and reopen: the count is kept.
 5. Deny the permission once: the notice changes to "blocked", with Try again.
+
+## Widgets (STEPW-74)
+
+The web layer works out the text (`src/ui/widgetContent.ts`, tested) and sends it, only when it
+changed, to a `CadenceWidget` plugin. The widget just displays it. It updates when the app is open
+(and every 15 to 30 minutes from the system on its own timeline, showing the last text sent).
+
+Android: copy `CadenceWidgetPlugin.kt`, `StepsWidgetProvider.kt`, `res/layout/widget_steps.xml` and
+`res/xml/steps_widget_info.xml`; register `CadenceWidgetPlugin` next to `StepCounterPlugin`; add to
+`AndroidManifest.xml` inside `<application>`:
+
+```xml
+<receiver android:name="com.cadence.plugin.StepsWidgetProvider" android:exported="false">
+    <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+    <meta-data android:name="android.appwidget.provider" android:resource="@xml/steps_widget_info" />
+</receiver>
+```
+
+iOS: add `CadenceWidgetPlugin.swift` to the App target. Add a Widget Extension target with
+`StepsWidget.swift`. Create an App Group for both targets and replace `group.com.example.cadence`
+in both files.
+
+Not built: Start/Stop widget and Goals widget from the old Android app. Only a steps-and-goal widget exists.
+
+## Routes (STEPW-74)
+
+Routes use `navigator.geolocation` (`src/platform/location.ts`), which works in browsers and inside
+the Capacitor web view. Android also needs `ACCESS_FINE_LOCATION` in `AndroidManifest.xml`; iOS needs
+`NSLocationWhenInUseUsageDescription` in `Info.plist`. Recording runs only while the app is open
+(a web view is paused in the background); the old Android app recorded in a foreground service.
+Switching to Capacitor's Geolocation plugin later only means writing another `LocationSource`.
+
+## First checks on a device for widgets and routes
+
+1. Add the widget to the Home Screen. Open Cadence, go to Today; the widget shows the same steps and goal text.
+2. Route tab, Start recording, accept the location prompt, walk 50 m outdoors: distance rises, standing still does not.
+3. Stop and save, then GPX: the file opens in a maps app.

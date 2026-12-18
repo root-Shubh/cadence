@@ -6,9 +6,11 @@ import { HistoryStore } from "../data/history.ts";
 import { ProfileStore, type ProfileState } from "../data/profiles.ts";
 import { validateProfile } from "../data/validation.ts";
 import type { KeyValueStorage } from "../data/storage.ts";
+import { RouteStore, type SavedRoute } from "../data/routes.ts";
 import type { StepCounterPlugin, StepPermission } from "../platform/stepCounter.ts";
+import { collectDebugInfo, type DebugInfo } from "./debug.ts";
 
-export type Tab = "today" | "trend" | "profile";
+export type Tab = "today" | "trend" | "route" | "profile";
 
 export interface Model {
   readonly todayIso: string;
@@ -23,6 +25,8 @@ export interface Model {
   readonly trend7: TrendSummary;
   readonly trend30: TrendSummary;
   readonly hasHistory: boolean;
+  readonly routes: SavedRoute[];
+  readonly debug: DebugInfo;
 }
 
 const SEX: Record<string, Sex> = { MALE: "male", FEMALE: "female", OTHER: "other" };
@@ -49,7 +53,8 @@ export async function loadModel(
   const permission = (await stepCounter.checkPermission()).status;
   // A device that can count is the source of truth for today; otherwise use what is saved.
   const saved = history.list();
-  const live = available ? (await stepCounter.readToday()).stepsToday : null;
+  const reading = available ? await stepCounter.readToday() : null;
+  const live = reading ? reading.stepsToday : null;
   const stepsToday = live ?? saved.find((d) => d.dateIso === todayIso)?.steps ?? 0;
   const merged = [...saved.filter((d) => d.dateIso !== todayIso), { dateIso: todayIso, steps: stepsToday }];
 
@@ -70,5 +75,7 @@ export async function loadModel(
     trend7: computeTrend(records, todayIso, 7),
     trend30: computeTrend(records, todayIso, 30),
     hasHistory: saved.length > 0,
+    routes: new RouteStore(storage).list(),
+    debug: collectDebugInfo(storage, { available, permission }, reading ? reading.readAtMs : null),
   };
 }
