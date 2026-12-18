@@ -1,6 +1,6 @@
 /** Screen markup as strings. Every piece of user text goes through escapeHtml. */
 import type { CsvImportResult } from "../data/csv.ts";
-import { escapeHtml as e, formatCount, goalPercent, progressFraction } from "./format.ts";
+import { escapeHtml as e, formatCount, formatDistance, formatDuration, formatStart, goalPercent, progressFraction } from "./format.ts";
 import type { Model, Tab } from "./model.ts";
 import type { TrendSummary } from "../domain/trend.ts";
 
@@ -15,6 +15,7 @@ export const EMPTY_FORM: ProfileForm = { errors: [], goalErrors: [], notice: nul
 const TABS: { id: Tab; label: string }[] = [
   { id: "today", label: "Today" },
   { id: "trend", label: "Trend" },
+  { id: "route", label: "Route" },
   { id: "profile", label: "Profile" },
 ];
 
@@ -93,6 +94,47 @@ export function renderTrend(m: Model, windowDays: 7 | 30): string {
   }</section>`;
 }
 
+/** What the Route screen shows about a recording in progress. */
+export interface LiveRoute {
+  readonly recording: boolean;
+  readonly distanceM: number;
+  readonly durationMs: number;
+  readonly points: number;
+  readonly ignored: number;
+}
+export const IDLE_ROUTE: LiveRoute = { recording: false, distanceM: 0, durationMs: 0, points: 0, ignored: 0 };
+
+export function renderRoute(m: Model, live: LiveRoute, locationSupported: boolean, message: string | null): string {
+  const items = m.routes
+    .map(
+      (r) => `<li class="route" data-id="${e(r.id)}"><div><strong>${formatDistance(r.distanceM)}</strong> in ${formatDuration(r.durationMs)}<br><span class="muted">${formatStart(r.startedAtMs)} · ${r.points.length} points</span></div><div class="row"><button data-action="export-route" data-id="${e(r.id)}">GPX</button><button class="danger" data-action="delete-route" data-id="${e(r.id)}">Delete</button></div></li>`,
+    )
+    .join("");
+  return `<h1>Route</h1>${message ? `<p class="notice" role="status" id="route-message">${e(message)}</p>` : ""}
+${locationSupported ? "" : `<p class="notice" role="status">This device cannot share its location with Cadence.</p>`}
+<section class="card"><p class="big" id="route-distance">${formatDistance(live.distanceM)}</p>
+<p class="muted"><span id="route-time">${formatDuration(live.durationMs)}</span> · <span id="route-points">${live.points}</span> points${live.ignored ? ` · ${live.ignored} ignored` : ""}</p>
+${live.recording ? `<button class="danger" data-action="route-stop" id="route-stop">Stop and save</button>` : `<button class="primary" data-action="route-start" id="route-start"${locationSupported ? "" : " disabled"}>Start recording</button>`}</section>
+<section class="card"><h2>Saved routes</h2>${items ? `<ul class="routes">${items}</ul>` : `<p class="muted" id="no-routes">No saved routes yet.</p>`}</section>`;
+}
+
+function renderDebug(m: Model): string {
+  const d = m.debug;
+  const row = (k: string, v: string) => `<tr><th scope="row">${e(k)}</th><td>${e(v)}</td></tr>`;
+  const t = d.tracker;
+  const rows = [
+    row("Step counter", d.counter.available ? "available" : "not available"),
+    row("Permission", d.counter.permission),
+    row("Last sensor reading", d.lastReadAtMs === null ? "none this session" : new Date(d.lastReadAtMs).toISOString()),
+    row("Tracker", t ? `${t.dateIso}: ${t.steps} steps, sensor ${t.lastValue}` : "no sensor state saved"),
+    row("Profiles", String(d.counts.profiles)),
+    row("Days of history", String(d.counts.historyDays)),
+    row("Saved routes", String(d.counts.routes)),
+    ...Object.entries(d.storageChars).map(([k, v]) => row(k, `${formatCount(v)} characters`)),
+  ].join("");
+  return `<details class="card" id="debug-panel"><summary>Debug</summary><table>${rows}</table></details>`;
+}
+
 export function renderProfile(m: Model, f: ProfileForm): string {
   const p = m.active;
   const val = (n: number | undefined) => (n && n > 0 ? String(n) : "");
@@ -126,5 +168,6 @@ ${p ? `<div class="row"><input id="rename" value="${e(p.name)}" aria-label="Rena
 <section class="card"><h2>Your data</h2>${imp}
 <div class="row"><button data-action="export">Export CSV</button><label class="button">Import CSV<input type="file" accept=".csv,text/csv" id="import-file" hidden></label></div>
 ${m.counting.available ? "" : `<div class="row"><button data-action="sample">Load sample data</button></div><p class="muted">Sample data is for trying the screens on a device that cannot count steps.</p>`}
-<div class="row"><button class="danger" data-action="clear-history">Delete step history</button></div></section>`;
+<div class="row"><button class="danger" data-action="clear-history">Delete step history</button></div></section>
+${renderDebug(m)}`;
 }
