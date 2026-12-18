@@ -4,6 +4,8 @@
 
 - Record asks before it stops counting, and Today says when counting is off (STEPW-68).
 
+- Screens for the Android and iOS version (STEPW-72). The `web/` app now has Today, Trend and Profile screens: steps, distance, calories and daily goal; 7 and 30 day trend chart; profiles, body measurements, step goals, CSV export and import. In a browser it cannot count steps and says so; a button loads sample data to try the screens. Native step counting comes next (STEPW-73). Nothing you can see changes in this Android app.
+
 - Profiles, goals and CSV import and export for the Android and iOS version (STEPW-71). The `web/` app now has its own saved profiles (add, rename, switch, delete), step goals and the daily CSV export and import, ported from this app with the same limits, messages and tests. The new app has not shipped, so it starts fresh and reads nothing from older versions. Nothing you can see changes in this Android app.
 
 - Start of the Android and iOS version (STEPW-70). A new `web/` folder holds the cross-platform Cadence, built with web code in a Capacitor shell. This first step ports the step, distance, BMR/RMR and calorie maths and the 7 and 30 day trend to TypeScript, with the same tests and the same numbers as this app, and defines the step counter contract that Android and iOS will each implement. The Android app is unchanged and stays the app until the new one matches it; nothing you can see changes.
