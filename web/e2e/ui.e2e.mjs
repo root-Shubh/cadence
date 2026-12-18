@@ -120,6 +120,54 @@ try {
   assert.equal(await pg.inputValue("[name=height]"), "170");
   await shot("8-profile-two.png"); step("second profile; names are shown as text; switching works");
 
+  // A phone: Capacitor injects window.Capacitor with a native StepCounter plugin.
+  const phone = await ctx.newPage();
+  const phoneProblems = [];
+  phone.on("pageerror", (e) => phoneProblems.push(String(e)));
+  phone.on("console", (m) => m.type() === "error" && phoneProblems.push(m.text()));
+  await phone.addInitScript(() => {
+    const boot = 1_700_000_000_000;
+    // The sensor keeps its value when the app restarts, so the fake keeps it in sessionStorage.
+    const state = {
+      permission: sessionStorage.getItem("fakePerm") ?? "prompt",
+      starts: 0,
+      get value() { return Number(sessionStorage.getItem("fakeValue") ?? 20000); },
+      set value(v) { sessionStorage.setItem("fakeValue", String(v)); },
+    };
+    window.__fake = state;
+    window.Capacitor = {
+      isNativePlatform: () => true,
+      registerPlugin: () => ({
+        isAvailable: async () => ({ available: true }),
+        checkPermission: async () => ({ status: state.permission }),
+        requestPermission: async () => { state.permission = "granted"; sessionStorage.setItem("fakePerm", "granted"); return { status: "granted" }; },
+        start: async () => { state.starts++; },
+        stop: async () => {},
+        readRaw: async () => ({ mode: "sinceBoot", value: state.value, bootTimeMs: boot }),
+      }),
+    };
+  });
+  await phone.bringToFront(); // a hidden tab deliberately stops refreshing
+  await phone.goto(`http://127.0.0.1:${PORT}/`);
+  await phone.waitForSelector("#permission-notice");
+  assert.doesNotMatch(await phone.innerText("main"), /no step counter/);
+  await phone.screenshot({ path: OUT + "10-phone-permission.png" });
+  await phone.click("[data-action=allow-steps]");
+  await phone.waitForSelector("#permission-notice", { state: "detached" });
+  assert.equal(await phone.evaluate(() => window.__fake.starts), 1);
+  assert.equal(await phone.innerText("#steps-today"), "0"); // first reading: earlier steps are unknown
+  await phone.evaluate(() => { window.__fake.value += 1234; });
+  await phone.waitForFunction(() => document.getElementById("steps-today")?.textContent === "1,234", null, { timeout: 8000 });
+  await phone.screenshot({ path: OUT + "11-phone-counting.png" });
+  await phone.reload();
+  await phone.waitForSelector("#steps-today");
+  assert.equal(await phone.innerText("#steps-today"), "1,234"); // survives a restart
+  await phone.evaluate(() => { window.__fake.value += 66; });
+  await phone.waitForFunction(() => document.getElementById("steps-today")?.textContent === "1,300", null, { timeout: 8000 });
+  assert.deepEqual(phoneProblems, []);
+  step("phone: permission prompt, counting, restart keeps the count");
+  await phone.close();
+
   await pg.emulateMedia({ colorScheme: "dark" });
   await pg.click("[data-tab=today]");
   await pg.waitForSelector("#distance");

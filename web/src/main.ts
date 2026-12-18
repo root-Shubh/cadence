@@ -2,15 +2,15 @@
 import { WebStorage } from "./data/storage.ts";
 import { ProfileStore } from "./data/profiles.ts";
 import { HistoryStore } from "./data/history.ts";
-import { createUnsupportedStepCounter } from "./platform/stepCounter.ts";
+import { selectStepCounter, type CapacitorLike } from "./platform/nativeSteps.ts";
 import { exportCsv, importCsv, loadSampleData, saveGoals, saveProfile } from "./ui/actions.ts";
 import { localIsoDate } from "./ui/format.ts";
 import { loadModel, type Tab } from "./ui/model.ts";
 import { EMPTY_FORM, renderProfile, renderShell, renderToday, renderTrend, type ProfileForm } from "./ui/screens.ts";
 
 const storage = new WebStorage(window.localStorage);
-// Phase 4 swaps in the native counters; the browser cannot count steps.
-const stepCounter = createUnsupportedStepCounter();
+// Inside the Android or iOS app Capacitor provides the native counter; a browser cannot count steps.
+const stepCounter = selectStepCounter((window as unknown as { Capacitor?: CapacitorLike }).Capacitor, storage, () => localIsoDate(new Date()));
 const root = document.getElementById("app")!;
 
 let tab: Tab = "today";
@@ -48,6 +48,9 @@ root.addEventListener("click", (ev) => {
     void render();
   };
   switch (el.dataset["action"]) {
+    case "allow-steps":
+      void stepCounter.requestPermission().then(async (r) => { if (r.status === "granted") await stepCounter.start(); await render(); });
+      return;
     case "tab": return go(el.dataset["tab"] as Tab);
     case "window": windowDays = el.dataset["days"] === "30" ? 30 : 7; return void render();
     case "add-profile": return attempt(() => void profiles.addProfile(input("new-name")), "Profile added.");
@@ -94,3 +97,10 @@ root.addEventListener("submit", (ev) => {
 });
 
 void render();
+
+// While Today is open, pick up new steps every few seconds.
+setInterval(() => {
+  if (tab === "today" && !document.hidden) void render();
+}, 5000);
+// Counting starts at launch when permission is already granted.
+void stepCounter.checkPermission().then((p) => (p.status === "granted" ? stepCounter.start() : undefined));
