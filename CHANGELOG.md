@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Android, iOS and desktop shells for the cross-platform Cadence (STEPW-77). `web/android` and `web/ios` hold the Capacitor projects with the step-counter and widget plugins wired in (the Android plugins compile and the app launches on an emulator; iOS and desktop are built by CI only), and `web/desktop` is an Electron shell for Linux, macOS and Windows. Screens now respect the notch and the system bars. The new app has no internet permission and does not allow backups. CI builds all three. Nothing you can see changes in this Android app.
+
 - Record asks before it stops counting, and Today says when counting is off (STEPW-68).
 
 - Route recording, debug panel and widget for the Android and iOS version (STEPW-74). New Route screen records a walk from GPS (ignoring jitter, jumps and poor fixes), saves it and exports GPX. Profile has a Debug panel. A steps-and-goal widget gets its text from the app. Recording stops when the app is in the background, and the Start/Stop and Goals widgets are not ported. The native widget code is written but has not been built yet. Nothing you can see changes in this Android app.\n\n- Step counting for the Android and iOS version (STEPW-73). The new app asks for permission, then counts steps from the phone's own step sensor and keeps the count across restarts, reboots and midnight. Android's sensor cannot say how many steps came before the app first looked each day, so the count starts at zero on first use; the old accelerometer detector, stride estimate and vehicle pause are not part of it. The Android and iOS plugin code is written but has not been built yet. Nothing you can see changes in this Android app.
