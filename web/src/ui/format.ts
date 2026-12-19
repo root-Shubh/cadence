@@ -48,3 +48,9 @@ export function formatStart(startedAtMs: number): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+
+/** "+12%", "-8%", "0%": rounds first so a tiny drop never prints as "-0%". */
+export function percentLabel(value: number): string {
+  const r = Math.round(value);
+  return r > 0 ? `+${r}%` : `${r === 0 ? 0 : r}%`;
+}

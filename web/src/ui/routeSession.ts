@@ -2,7 +2,7 @@
 import { RouteStore } from "../data/routes.ts";
 import type { LocationSource } from "../platform/location.ts";
 import { RouteRecorder } from "../platform/routeRecorder.ts";
-import type { LiveRoute } from "./screens.ts";
+import type { LiveRoute } from "./types.ts";
 
 export class RouteSession {
   private readonly recorder = new RouteRecorder();
