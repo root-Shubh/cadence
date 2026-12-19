@@ -69,5 +69,14 @@ private fun trimmedOneDecimal(x: Double): String {
 }
 
 /** Button text for the start/stop widget. The defaults are English; the widget passes localized text. */
-fun actionLabel(counting: Boolean, startText: String = "Start", stopText: String = "Stop"): String =
-    if (counting) stopText else startText
+fun actionLabel(
+    counting: Boolean,
+    startText: String = "Start",
+    stopText: String = "Stop",
+    confirmingStop: Boolean = false,
+    confirmText: String = "Tap to stop",
+): String = when {
+    !counting -> startText
+    confirmingStop -> confirmText
+    else -> stopText
+}

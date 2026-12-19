@@ -12,6 +12,7 @@ import com.cadence.steps.StepTrackingSource
 import com.cadence.steps.hasActivityRecognition
 import com.cadence.steps.currentTodaySteps
 import com.cadence.steps.isCountingRunning
+import com.cadence.steps.isStopArmed
 import com.cadence.steps.stepTrackingSource
 import java.time.LocalDate
 import java.time.ZoneId
@@ -73,6 +74,7 @@ suspend fun refreshStartStopWidgets(context: Context, ids: IntArray? = null) {
         steps = steps,
         counting = isCountingRunning(),
         canToggle = canToggleCounting(context),
+        confirmingStop = isStopArmed(stopArmedAt(context), System.currentTimeMillis()),
     )
     for (id in target) manager.updateAppWidget(id, views)
 }

@@ -46,6 +46,7 @@ class StartStopWidgetProvider : AppWidgetProvider() {
             steps: Int,
             counting: Boolean,
             canToggle: Boolean,
+            confirmingStop: Boolean = false,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_start_stop)
             views.setTextViewText(
@@ -54,6 +55,8 @@ class StartStopWidgetProvider : AppWidgetProvider() {
                     counting,
                     startText = context.getString(R.string.widget_action_start),
                     stopText = context.getString(R.string.widget_action_stop),
+                    confirmingStop = confirmingStop,
+                    confirmText = context.getString(R.string.widget_action_confirm_stop),
                 ),
             )
             views.setTextViewText(

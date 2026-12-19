@@ -6,6 +6,7 @@
     <string name="widget_goals_description">Daily, weekly and monthly goal progress</string>
     <string name="widget_action_start">Start</string>
     <string name="widget_action_stop">Stop</string>
+    <string name="widget_action_confirm_stop">Tap to stop</string>
     <string name="widget_steps_short">%1$s steps</string>
     <string name="widget_goals_title">Goals</string>
     <string name="widget_goals_daily">Daily</string>

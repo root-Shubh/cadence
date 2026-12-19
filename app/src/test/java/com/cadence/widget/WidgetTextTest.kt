@@ -6,6 +6,13 @@ import org.junit.Test
 class WidgetTextTest {
 
     @Test
+    fun armedStopAsksForASecondTap() {
+        assertEquals("Tap to stop", actionLabel(counting = true, confirmingStop = true))
+        assertEquals("Stop", actionLabel(counting = true))
+        assertEquals("Start", actionLabel(counting = false, confirmingStop = true))
+    }
+
+    @Test
     fun stepsUseThousandsSeparators() {
         assertEquals("0", widgetStepsText(0))
         assertEquals("999", widgetStepsText(999))
