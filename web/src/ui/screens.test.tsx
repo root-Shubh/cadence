@@ -6,6 +6,7 @@ import { createUnsupportedStepCounter, type StepCounterPlugin } from "../platfor
 import { loadSampleData, saveGoals, saveProfile } from "./actions.ts";
 import { loadModel } from "./model.ts";
 import { ProfileScreen, RouteScreen, Shell, TodayScreen, TrendScreen, type ProfileHandlers, type RouteHandlers } from "./screens.tsx";
+import { Onboarding } from "./Onboarding.tsx";
 import { EMPTY_FORM, IDLE_ROUTE } from "./types.ts";
 
 const today = "2026-12-18";
@@ -177,5 +178,16 @@ describe("Appearance", () => {
     expect(out).toMatch(/id="appearance"/);
     expect(out).toMatch(/data-theme="light"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-theme="light"/);
     expect(out).toMatch(/data-theme="dark"[^>]*aria-pressed="false"|aria-pressed="false"[^>]*data-theme="dark"/);
+  });
+});
+
+describe("Onboarding", () => {
+  const on = { onSaveProfile: () => [], onSaveGoal: () => [], onAllowSteps: noop, onDone: noop };
+  it("starts with the privacy promise and a way to skip", () => {
+    const out = html(<Onboarding canCount={false} permissionNeeded={false} on={on} />);
+    expect(out).toMatch(/Your data stays on this device/);
+    expect(out).toMatch(/id="onboarding-start"/);
+    expect(out).toMatch(/id="onboarding-skip"/);
+    expect(out).toMatch(/aria-label="Step 1 of 3"/);
   });
 });

@@ -17,6 +17,7 @@ let browser;
 try {
   browser = await chromium.launch({ channel: "chrome", args: ["--no-sandbox"] }).catch(() => chromium.launch({ args: ["--no-sandbox"] }));
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, acceptDownloads: true });
+  await ctx.addInitScript(() => localStorage.setItem("cadence.onboarded", "1"));
   const pg = await ctx.newPage();
   const problems = [];
   pg.on("pageerror", (e) => problems.push(String(e)));
@@ -197,8 +198,52 @@ try {
   await pg.waitForSelector("#no-routes");
   step("route: record with GPS, jitter and inaccurate fixes ignored, save, GPX export, short route not saved, delete");
 
+  // First run: the flow is shown once, saves a profile and a goal, and never comes back.
+  const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const fp = await fresh.newPage();
+  await fp.goto(`http://127.0.0.1:${PORT}/`);
+  await fp.waitForSelector("#onboarding");
+  assert.match(await fp.innerText("#onboarding"), /Your data stays on this device/);
+  await fp.screenshot({ path: OUT + "15-onboarding-welcome.png" });
+  await fp.click("#onboarding-start");
+  await fp.waitForSelector("#onboarding-profile");
+  await fp.click("#onboarding-profile button[type=submit]");
+  await fp.waitForSelector("#onboarding-profile .errors");
+  await fp.fill("[name=height]", "170");
+  await fp.fill("[name=weight]", "70");
+  await fp.fill("[name=age]", "30");
+  await fp.selectOption("[name=sex]", "MALE");
+  await fp.screenshot({ path: OUT + "16-onboarding-profile.png" });
+  await fp.click("#onboarding-profile button[type=submit]");
+  await fp.waitForSelector("#onboarding-goal");
+  await fp.fill("#onboarding-goal-input", "0");
+  await fp.click("#onboarding-finish");
+  await fp.waitForSelector("#onboarding-goal .errors");
+  await fp.click(".chip >> text=10,000");
+  await fp.screenshot({ path: OUT + "17-onboarding-goal.png" });
+  await fp.click("#onboarding-finish");
+  await fp.waitForSelector("#steps-today");
+  assert.match(await fp.innerText("main"), /10,000/);
+  assert.match(await fp.innerText("main"), /Calories/);
+  await fp.reload();
+  await fp.waitForSelector("#steps-today");
+  assert.equal(await fp.locator("#onboarding").count(), 0);
+  await fresh.close();
+  // Skipping goes straight to the app and is remembered too.
+  const skipper = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const sp = await skipper.newPage();
+  await sp.goto(`http://127.0.0.1:${PORT}/`);
+  await sp.click("#onboarding-skip");
+  await sp.waitForSelector("#steps-today");
+  await sp.reload();
+  await sp.waitForSelector("#steps-today");
+  assert.equal(await sp.locator("#onboarding").count(), 0);
+  await skipper.close();
+  step("onboarding: shown once, validates, saves profile and goal, can be skipped, never returns");
+
   // A denied location is explained in words.
   const denied = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await denied.addInitScript(() => localStorage.setItem("cadence.onboarded", "1"));
   const dp = await denied.newPage();
   await dp.goto(`http://127.0.0.1:${PORT}/`);
   await dp.click("[data-tab=route]");
