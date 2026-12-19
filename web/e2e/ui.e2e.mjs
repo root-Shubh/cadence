@@ -3,10 +3,11 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const PORT = 5199;
-const OUT = new URL("../e2e-shots/", import.meta.url).pathname;
+const OUT = fileURLToPath(new URL("../e2e-shots/", import.meta.url));
 mkdirSync(OUT, { recursive: true });
 const server = spawn(process.execPath, ["scripts/serve.mjs", String(PORT)], { stdio: "inherit" });
 await new Promise((r) => setTimeout(r, 800));
