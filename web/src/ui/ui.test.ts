@@ -1,20 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { MemoryStorage } from "../data/storage.ts";
-import { createUnsupportedStepCounter, type StepCounterPlugin } from "../platform/stepCounter.ts";
 import { exportCsv, importCsv, loadSampleData, parseNumberField, saveGoals, saveProfile } from "./actions.ts";
-import { loadModel } from "./model.ts";
-import { EMPTY_FORM, percentLabel, renderProfile, renderToday, renderTrend } from "./screens.ts";
+import { percentLabel } from "./format.ts";
 
 const today = "2026-12-18";
 const good = { height: "170", weight: "70", age: "30", sex: "MALE", stride: "" };
-const web = createUnsupportedStepCounter();
-const phone = (steps: number): StepCounterPlugin => ({
-  ...web,
-  isAvailable: async () => ({ available: true }),
-  checkPermission: async () => ({ status: "granted" }),
-  readToday: async () => ({ stepsToday: steps, readAtMs: 0 }),
-});
 
 describe("form actions", () => {
   it("parseNumberField", () => {
@@ -69,50 +60,5 @@ describe("percentLabel", () => {
     assert.equal(percentLabel(-0.3), "0%");
     assert.equal(percentLabel(0.4), "0%");
     assert.equal(percentLabel(0), "0%");
-  });
-});
-
-describe("screens", () => {
-  it("fresh app: Today asks for a profile and a goal, and says counting is unavailable", async () => {
-    const m = await loadModel(new MemoryStorage(), web, today);
-    const html = renderToday(m);
-    assert.match(html, /Add your profile to see calories/);
-    assert.match(html, /Set a daily goal in Profile/);
-    assert.match(html, /no step counter/);
-    assert.match(html, /id="distance">-</);
-  });
-  it("with a phone counter, profile and goal, Today shows steps, distance and calories", async () => {
-    const s = new MemoryStorage();
-    saveProfile(s, good);
-    saveGoals(s, { daily: "10000", weekly: "", monthly: "" });
-    const m = await loadModel(s, phone(5000), today);
-    const html = renderToday(m);
-    assert.match(html, /id="steps-today">5,000</);
-    assert.match(html, /5,000 of 10,000 steps today \(50%\)/);
-    assert.match(html, /id="distance">3\.53 km</); // 5000 steps * 70.55 cm = 3527.5 m
-    assert.match(html, /BMR kcal/);
-    assert.doesNotMatch(html, /no step counter/);
-  });
-  it("Trend: empty state, then sample data with an average", async () => {
-    const s = new MemoryStorage();
-    assert.match(renderTrend(await loadModel(s, web, today), 7), /No step history/);
-    loadSampleData(s, today);
-    const html = renderTrend(await loadModel(s, web, today), 7);
-    assert.match(html, /steps a day on average/);
-    assert.equal((html.match(/<rect /g) ?? []).length, 7);
-    assert.equal((renderTrend(await loadModel(s, web, today), 30).match(/<rect /g) ?? []).length, 30);
-  });
-  it("Profile escapes names and errors", async () => {
-    const s = new MemoryStorage();
-    const { ProfileStore } = await import("../data/profiles.ts");
-    new ProfileStore(s).addProfile('<script>alert(1)</script>');
-    const html = renderProfile(await loadModel(s, web, today), { ...EMPTY_FORM, errors: ["<b>x</b>"] });
-    assert.doesNotMatch(html, /<script>|<b>x/);
-    assert.match(html, /&lt;script&gt;/);
-  });
-  it("a corrupt profile store shows the empty Profile screen, not a crash", async () => {
-    const s = new MemoryStorage();
-    s.set("cadence.profiles", "garbage");
-    assert.match(renderProfile(await loadModel(s, web, today), EMPTY_FORM), /No profile yet/);
   });
 });

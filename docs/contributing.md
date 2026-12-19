@@ -52,5 +52,11 @@ new app matches the Android app, both live in this repository.
   in Kotlin must be made in both places, with the same test in both.
 - Device features (sensors, permissions, files) are reached only through the
   contracts in `web/src/platform`. Screens never import Capacitor plugins directly.
-- Checks: `cd web && npm install && npm run typecheck && npm test`. CI runs them
-  as the `Web layer (Node 22)` job.
+- The UI is React 19 built with Vite. Colours, spacing, radii and motion come only from
+  `web/design/tokens.json`: edit it, run `npm run tokens`, commit the generated
+  `web/src/styles/tokens.css`. A test fails if that file is stale, if a text colour pair
+  drops under 4.5:1 contrast, or if `app.css` has a hard-coded colour. New chart colours must
+  pass the dataviz `validate_palette.js` in light and dark.
+- Checks: `cd web && npm install && npm run typecheck && npm test` (node:test for logic,
+  vitest for the React screens) and `npm run build && npm run e2e` for the browser test. CI
+  runs them as the `Web layer (Node 22)` job, plus the Android, iOS and desktop shell jobs.
