@@ -80,6 +80,22 @@ try {
   assert.equal(await pg.locator("rect.bar").count(), 30);
   await shot("6-trend-30.png"); step("Trend draws 7 and 30 days");
 
+  // Interaction: hovering or focusing a day shows its steps; the arrow keys move between days.
+  await pg.click("[data-days='7']");
+  await pg.waitForSelector("#avg-steps");
+  assert.match(await text("#trend-readout"), /Tap or hover/);
+  await pg.hover(".hit >> nth=2");
+  assert.match(await text("#trend-readout"), /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}: [\d,]+ steps/);
+  const before = await text("#trend-readout");
+  await pg.focus(".hit >> nth=2");
+  await pg.keyboard.press("ArrowRight");
+  assert.notEqual(await text("#trend-readout"), before);
+  await shot("7b-trend-selected.png");
+  assert.equal(await pg.locator("#weekday-strip .wd").count(), 7);
+  await pg.click("#trend-table summary");
+  assert.ok((await pg.locator("#trend-table tbody tr").count()) >= 7);
+  step("trend: hover and keyboard readout, weekday strip, table view");
+
   await pg.click("[data-tab=profile]");
   await pg.waitForSelector("#profile-form");
   const [download] = await Promise.all([pg.waitForEvent("download"), pg.click("[data-action=export]")]);
@@ -120,6 +136,19 @@ try {
   await pg.waitForSelector("#profile-form");
   assert.equal(await pg.inputValue("[name=height]"), "170");
   await shot("8-profile-two.png"); step("second profile; names are shown as text; switching works");
+
+  // Appearance: the choice is applied, saved and survives a reload.
+  await pg.click("[data-tab=profile]");
+  await pg.waitForSelector("#appearance");
+  await pg.click("[data-theme=light]");
+  assert.equal(await pg.getAttribute("html", "data-theme"), "light");
+  await pg.reload();
+  await pg.waitForSelector("#steps-today, #profile-form, #avg-steps, main");
+  assert.equal(await pg.getAttribute("html", "data-theme"), "light");
+  await pg.click("[data-tab=profile]");
+  await pg.click("[data-theme=system]");
+  assert.equal(await pg.getAttribute("html", "data-theme"), null);
+  step("appearance: light is applied and kept after a reload, device setting removes it");
 
   // Route recording with an emulated GPS (a real browser geolocation path).
   await ctx.grantPermissions(["geolocation"]);

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Better charts and a theme choice for the cross-platform Cadence (STEPW-79). The Trend screen has a proper steps-per-day chart: rounded bars on a labelled axis, a dashed daily-goal line, and a readout when you hover, tap or use the arrow keys on a day. It also shows the average steps for each weekday and a table with the same numbers. Profile has an Appearance choice: follow the device, dark or light, kept after a restart. The chart colours were checked for colour-blind separation. Nothing you can see changes in this Android app.
+
 - New look and React shell for the cross-platform Cadence (STEPW-78). The `web/` app is now React 19 built with Vite, with one design token file (`web/design/tokens.json`, dark first, light supported) that generates the CSS. Today has a goal ring around the step count, the cards and tab bar follow the new design, and the Inter variable font is bundled so numbers line up and nothing loads from the network. Chart colours come from a validated colour-blind-safe set. Every screen text, button and saved value works as before: the same 13 browser checks pass unchanged. Nothing you can see changes in this Android app.
 
 - Android, iOS and desktop shells for the cross-platform Cadence (STEPW-77). `web/android` and `web/ios` hold the Capacitor projects with the step-counter and widget plugins wired in (the Android plugins compile and the app launches on an emulator; iOS and desktop are built by CI only), and `web/desktop` is an Electron shell for Linux, macOS and Windows. Screens now respect the notch and the system bars. The new app has no internet permission and does not allow backups. CI builds all three. Nothing you can see changes in this Android app.

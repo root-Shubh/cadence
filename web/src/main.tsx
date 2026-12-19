@@ -6,11 +6,14 @@ import { WebStorage } from "./data/storage.ts";
 import { createWebLocationSource } from "./platform/location.ts";
 import { selectStepCounter, type CapacitorLike } from "./platform/nativeSteps.ts";
 import { localIsoDate } from "./ui/format.ts";
+import { applyTheme, loadTheme } from "./ui/theme.ts";
 import { createWidgetSync, type WidgetPlugin } from "./ui/widgetContent.ts";
 import "./styles/tokens.css";
 import "./styles/app.css";
 
 const storage = new WebStorage(window.localStorage);
+// Apply the saved theme before the first paint so a forced light or dark theme never flashes.
+applyTheme(document.documentElement, loadTheme(storage));
 const cap = (window as unknown as { Capacitor?: CapacitorLike }).Capacitor;
 // Inside the Android or iOS app Capacitor provides the native counter; a browser cannot count steps.
 const stepCounter = selectStepCounter(cap, storage, () => localIsoDate(new Date()));

@@ -2,7 +2,8 @@
 import type { ReactNode } from "react";
 import { formatCount, formatDistance, formatDuration, formatStart, goalPercent, percentLabel, progressFraction } from "./format.ts";
 import type { Model, Tab } from "./model.ts";
-import type { TrendSummary } from "../domain/trend.ts";
+import { TrendChart, TrendTable, WeekdayStrip } from "./TrendChart.tsx";
+import { THEME_CHOICES, type ThemePref } from "./theme.ts";
 import type { LiveRoute, ProfileForm } from "./types.ts";
 
 const TABS: { id: Tab; label: string }[] = [
@@ -134,23 +135,6 @@ export function TodayScreen({ m, onAllow }: { m: Model; onAllow: () => void }) {
   );
 }
 
-function Bars({ t }: { t: TrendSummary }) {
-  const max = Math.max(1, ...t.series.map((p) => p.steps));
-  const w = 100 / t.series.length;
-  return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="chart" role="img" aria-label={`Steps per day, last ${t.windowDays} days`}>
-      {t.series.map((p, i) => {
-        const h = (p.steps / max) * 100;
-        return (
-          <rect key={p.dateIso} x={(i * w + w * 0.12).toFixed(2)} y={(100 - h).toFixed(2)} width={(w * 0.76).toFixed(2)} height={h.toFixed(2)} className={p.missing ? "bar missing" : "bar"}>
-            <title>{`${p.dateIso}: ${p.missing ? "no data" : `${formatCount(p.steps)} steps`}`}</title>
-          </rect>
-        );
-      })}
-    </svg>
-  );
-}
-
 export function TrendScreen({ m, windowDays, onWindow }: { m: Model; windowDays: 7 | 30; onWindow: (d: 7 | 30) => void }) {
   const t = windowDays === 7 ? m.trend7 : m.trend30;
   const change = t.percentChangeSteps === null ? "No earlier period to compare" : `${percentLabel(t.percentChangeSteps)} vs the ${t.windowDays} days before`;
@@ -166,7 +150,8 @@ export function TrendScreen({ m, windowDays, onWindow }: { m: Model; windowDays:
         ))}
       </div>
       <section className="card">
-        <Bars t={t} />
+        <h2>Steps per day</h2>
+        <TrendChart t={t} goal={m.goals.dailySteps} />
         <p className="muted">
           {t.series[0]!.dateIso} to {t.endDateIso}
         </p>
@@ -188,6 +173,8 @@ export function TrendScreen({ m, windowDays, onWindow }: { m: Model; windowDays:
           </>
         )}
       </section>
+      <WeekdayStrip series={m.trend30.series} />
+      <TrendTable series={t.series} goal={m.goals.dailySteps} />
     </>
   );
 }
@@ -306,6 +293,7 @@ export interface ProfileHandlers {
   onImport: (file: File) => void;
   onSample: () => void;
   onClearHistory: () => void;
+  onTheme: (t: ThemePref) => void;
 }
 
 function ErrorList({ items }: { items: readonly string[] }) {
@@ -320,7 +308,7 @@ function ErrorList({ items }: { items: readonly string[] }) {
 
 const fieldsOf = (form: HTMLFormElement): Record<string, string> => Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v)]));
 
-export function ProfileScreen({ m, form, formKey, on }: { m: Model; form: ProfileForm; formKey: number; on: ProfileHandlers }) {
+export function ProfileScreen({ m, form, formKey, theme, on }: { m: Model; form: ProfileForm; formKey: number; theme: ThemePref; on: ProfileHandlers }) {
   const p = m.active;
   const val = (n: number | undefined) => (n && n > 0 ? String(n) : "");
   const imp = form.importResult;
@@ -428,6 +416,16 @@ export function ProfileScreen({ m, form, formKey, on }: { m: Model; form: Profil
           Save goals
         </button>
       </form>
+      <section className="card" id="appearance">
+        <h2>Appearance</h2>
+        <div className="chips">
+          {THEME_CHOICES.map((c) => (
+            <button key={c.id} className="chip" data-action="theme" data-theme={c.id} aria-pressed={theme === c.id} onClick={() => on.onTheme(c.id)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+      </section>
       <section className="card">
         <h2>Your data</h2>
         {imp ? (

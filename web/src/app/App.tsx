@@ -10,6 +10,7 @@ import { exportCsv, importCsv, loadSampleData, saveGoals, saveProfile } from "..
 import { localIsoDate } from "../ui/format.ts";
 import { loadModel, type Model, type Tab } from "../ui/model.ts";
 import { RouteSession } from "../ui/routeSession.ts";
+import { applyTheme, loadTheme, saveTheme, type ThemePref } from "../ui/theme.ts";
 import { ProfileScreen, RouteScreen, Shell, TodayScreen, TrendScreen } from "../ui/screens.tsx";
 import { EMPTY_FORM, IDLE_ROUTE, type ProfileForm } from "../ui/types.ts";
 import { widgetContent, type WidgetContent } from "../ui/widgetContent.ts";
@@ -39,11 +40,14 @@ export function App({ storage, stepCounter, location, syncWidget }: AppDeps) {
   const [routeMessage, setRouteMessage] = useState<string | null>(null);
   const [model, setModel] = useState<Model | null>(null);
   const [rev, setRev] = useState(0);
+  const [theme, setTheme] = useState<ThemePref>(() => loadTheme(storage));
   const session = useRef<RouteSession | null>(null);
   const tabRef = useRef<Tab>(tab);
   tabRef.current = tab;
 
   const reload = useCallback(() => setRev((r) => r + 1), []);
+
+  useEffect(() => applyTheme(document.documentElement, theme), [theme]);
 
   useEffect(() => {
     let alive = true;
@@ -151,7 +155,12 @@ export function App({ storage, stepCounter, location, syncWidget }: AppDeps) {
         m={model}
         form={form}
         formKey={formKey}
+        theme={theme}
         on={{
+          onTheme: (next) => {
+            saveTheme(storage, next);
+            setTheme(next);
+          },
           onSelect: (id) => {
             profiles.select(id);
             reload();

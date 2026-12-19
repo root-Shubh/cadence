@@ -20,7 +20,7 @@ const phone = (steps: number): StepCounterPlugin => ({
 const noop = () => undefined;
 const profileHandlers: ProfileHandlers = {
   onSelect: noop, onAdd: noop, onRename: noop, onDelete: noop, onSaveProfile: noop, onSaveGoals: noop,
-  onExport: noop, onImport: noop, onSample: noop, onClearHistory: noop,
+  onExport: noop, onImport: noop, onSample: noop, onClearHistory: noop, onTheme: noop,
 };
 const routeHandlers: RouteHandlers = { onStart: noop, onStop: noop, onExport: noop, onDelete: noop };
 const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node);
@@ -76,9 +76,9 @@ describe("Trend", () => {
     loadSampleData(s, today);
     const seven = html(<TrendScreen m={await loadModel(s, web, today)} windowDays={7} onWindow={noop} />);
     expect(seven).toMatch(/steps a day on average/);
-    expect(seven.match(/<rect /g) ?? []).toHaveLength(7);
+    expect(seven.match(/class="bar/g) ?? []).toHaveLength(7);
     const thirty = html(<TrendScreen m={await loadModel(s, web, today)} windowDays={30} onWindow={noop} />);
-    expect(thirty.match(/<rect /g) ?? []).toHaveLength(30);
+    expect(thirty.match(/class="bar/g) ?? []).toHaveLength(30);
   });
 });
 
@@ -96,7 +96,7 @@ describe("Profile", () => {
     const s = new MemoryStorage();
     new ProfileStore(s).addProfile("<script>alert(1)</script>");
     const m = await loadModel(s, web, today);
-    const out = html(<ProfileScreen m={m} form={{ ...EMPTY_FORM, errors: ["<b>x</b>"] }} formKey={0} on={profileHandlers} />);
+    const out = html(<ProfileScreen m={m} form={{ ...EMPTY_FORM, errors: ["<b>x</b>"] }} formKey={0} theme="system" on={profileHandlers} />);
     expect(out).not.toMatch(/<script>|<b>x/);
     expect(out).toMatch(/&lt;script&gt;/);
   });
@@ -105,7 +105,7 @@ describe("Profile", () => {
     const s = new MemoryStorage();
     s.set("cadence.profiles", "garbage");
     const m = await loadModel(s, web, today);
-    expect(html(<ProfileScreen m={m} form={EMPTY_FORM} formKey={0} on={profileHandlers} />)).toMatch(/No profile yet/);
+    expect(html(<ProfileScreen m={m} form={EMPTY_FORM} formKey={0} theme="system" on={profileHandlers} />)).toMatch(/No profile yet/);
   });
 });
 
@@ -119,5 +119,63 @@ describe("Shell", () => {
     expect(out).toMatch(/data-tab="trend"[^>]*aria-current="true"|aria-current="true"[^>]*data-tab="trend"/);
     for (const t of ["today", "trend", "route", "profile"]) expect(out).toContain(`data-tab="${t}"`);
     expect(out).toMatch(/id="screen-trend"/);
+  });
+});
+
+describe("Trend chart (STEPW-79)", () => {
+  const withGoal = async () => {
+    const s = new MemoryStorage();
+    loadSampleData(s, today);
+    saveGoals(s, { daily: "8000", weekly: "", monthly: "" });
+    return loadModel(s, web, today);
+  };
+
+  it("draws a labelled goal line, a baseline and one hit column per day", async () => {
+    const out = html(<TrendScreen m={await withGoal()} windowDays={7} onWindow={noop} />);
+    expect(out).toMatch(/class="goal-line"/);
+    expect(out).toMatch(/class="chart-key"/);
+    expect(out).toMatch(/>Goal 8,000</);
+    expect(out).toMatch(/class="axis"/);
+    expect(out.match(/class="hit"/g) ?? []).toHaveLength(7);
+    expect(out).toMatch(/>Today</);
+  });
+
+  it("without a goal there is no goal line, and a 30 day chart labels only a few days", async () => {
+    const s = new MemoryStorage();
+    loadSampleData(s, today);
+    const out = html(<TrendScreen m={await loadModel(s, web, today)} windowDays={30} onWindow={noop} />);
+    expect(out).not.toMatch(/goal-line/);
+    expect(out.match(/class="hit"/g) ?? []).toHaveLength(30);
+    expect((out.match(/class="tick"[^>]*text-anchor="middle"/g) ?? []).length).toBeLessThanOrEqual(6);
+  });
+
+  it("every day has an accessible name and the chart has a table alternative", async () => {
+    const out = html(<TrendScreen m={await withGoal()} windowDays={7} onWindow={noop} />);
+    expect(out).toMatch(/aria-label="[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}: [\d,]+ steps · \d+% of the goal"/);
+    expect(out).toMatch(/<summary>View as table<\/summary>/);
+    expect(out).toMatch(/<th scope="col">Of goal<\/th>/);
+  });
+
+  it("shows the weekday averages with a value on every day that has data", async () => {
+    const out = html(<TrendScreen m={await withGoal()} windowDays={7} onWindow={noop} />);
+    expect(out).toMatch(/id="weekday-strip"/);
+    expect(out.match(/class="wd"/g) ?? []).toHaveLength(7);
+    expect(out).toMatch(/steps on average/);
+  });
+
+  it("an empty history still draws an empty chart and says so", async () => {
+    const out = html(<TrendScreen m={await loadModel(new MemoryStorage(), web, today)} windowDays={7} onWindow={noop} />);
+    expect(out).toMatch(/No step history/);
+    expect(out.match(/class="bar missing"/g) ?? []).toHaveLength(7);
+  });
+});
+
+describe("Appearance", () => {
+  it("offers device, dark and light, with the current choice pressed", async () => {
+    const m = await loadModel(new MemoryStorage(), web, today);
+    const out = html(<ProfileScreen m={m} form={EMPTY_FORM} formKey={0} theme="light" on={profileHandlers} />);
+    expect(out).toMatch(/id="appearance"/);
+    expect(out).toMatch(/data-theme="light"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-theme="light"/);
+    expect(out).toMatch(/data-theme="dark"[^>]*aria-pressed="false"|aria-pressed="false"[^>]*data-theme="dark"/);
   });
 });
