@@ -19,7 +19,10 @@ export function contrast(a: string, b: string): number {
 
 describe("design tokens", () => {
   it("tokens.css is generated from tokens.json (run `npm run tokens` if this fails)", () => {
-    assert.equal(readFileSync(here("./tokens.css"), "utf8"), buildTokensCss(tokens));
+    const lf = (text: string) => text.replace(/
+/g, "
+"); // a Windows checkout may use CRLF
+    assert.equal(lf(readFileSync(here("./tokens.css"), "utf8")), lf(buildTokensCss(tokens)));
   });
 
   it("light and dark define exactly the same colour names, all as #RRGGBB", () => {
