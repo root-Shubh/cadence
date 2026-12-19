@@ -19,9 +19,8 @@ export function contrast(a: string, b: string): number {
 
 describe("design tokens", () => {
   it("tokens.css is generated from tokens.json (run `npm run tokens` if this fails)", () => {
-    const lf = (text: string) => text.replace(/
-/g, "
-"); // a Windows checkout may use CRLF
+    // A Windows checkout may use CRLF line endings.
+    const lf = (text: string) => text.split("\r\n").join("\n");
     assert.equal(lf(readFileSync(here("./tokens.css"), "utf8")), lf(buildTokensCss(tokens)));
   });
 
