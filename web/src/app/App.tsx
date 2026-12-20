@@ -10,6 +10,8 @@ import { exportCsv, importCsv, loadSampleData, saveGoals, saveProfile } from "..
 import { localIsoDate } from "../ui/format.ts";
 import { loadModel, type Model, type Tab } from "../ui/model.ts";
 import { RouteSession } from "../ui/routeSession.ts";
+import { Onboarding } from "../ui/Onboarding.tsx";
+import { isOnboarded, markOnboarded } from "../ui/onboarding.ts";
 import { applyTheme, loadTheme, saveTheme, type ThemePref } from "../ui/theme.ts";
 import { ProfileScreen, RouteScreen, Shell, TodayScreen, TrendScreen } from "../ui/screens.tsx";
 import { EMPTY_FORM, IDLE_ROUTE, type ProfileForm } from "../ui/types.ts";
@@ -41,6 +43,7 @@ export function App({ storage, stepCounter, location, syncWidget }: AppDeps) {
   const [model, setModel] = useState<Model | null>(null);
   const [rev, setRev] = useState(0);
   const [theme, setTheme] = useState<ThemePref>(() => loadTheme(storage));
+  const [onboarding, setOnboarding] = useState(() => !isOnboarded(storage));
   const session = useRef<RouteSession | null>(null);
   const tabRef = useRef<Tab>(tab);
   tabRef.current = tab;
@@ -93,6 +96,27 @@ export function App({ storage, stepCounter, location, syncWidget }: AppDeps) {
   };
 
   if (model === null) return null;
+  if (onboarding) {
+    return (
+      <Onboarding
+        canCount={model.counting.available}
+        permissionNeeded={model.counting.permission !== "granted"}
+        on={{
+          onSaveProfile: (v) => saveProfile(storage, { height: v["height"] ?? "", weight: v["weight"] ?? "", age: v["age"] ?? "", sex: v["sex"] ?? "", stride: "" }),
+          onSaveGoal: (daily) => saveGoals(storage, { daily, weekly: "", monthly: "" }),
+          onAllowSteps: () => void stepCounter.requestPermission().then(async (r) => {
+            if (r.status === "granted") await stepCounter.start();
+            reload();
+          }),
+          onDone: () => {
+            markOnboarded(storage);
+            setOnboarding(false);
+            reload();
+          },
+        }}
+      />
+    );
+  }
   const profiles = new ProfileStore(storage);
   const go = (next: Tab) => {
     setTab(next);

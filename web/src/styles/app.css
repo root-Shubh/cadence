@@ -259,3 +259,11 @@ td { padding: var(--space-1) 0; word-break: break-word; }
 @media (min-width: 720px) {
   .screen { padding-top: calc(var(--space-6) + var(--inset-top)); }
 }
+
+/* Onboarding */
+.onboarding { min-height: 100dvh; justify-content: center; padding-bottom: calc(var(--space-6) + var(--inset-bottom)); }
+.onboarding .lead { font-size: var(--text-lg); line-height: 1.35; color: var(--c-muted); }
+.steps { display: flex; gap: var(--space-2); list-style: none; margin: 0 0 var(--space-3); padding: 0; }
+.steps li { width: 28px; height: 6px; border-radius: var(--radius-3); background: var(--c-line-strong); }
+.steps li.done { background: var(--c-accent-fill); opacity: 0.55; }
+.steps li.on { background: var(--c-accent-fill); }

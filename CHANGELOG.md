@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- First-run onboarding for the cross-platform Cadence (STEPW-79). A new install opens a short three-step flow: a welcome that says your data stays on the device, your body measurements, and a daily goal (6,000, 8,000, 10,000 or your own number), then asks for step counting permission. Every step can be skipped, it is shown only once, and anyone who already has a profile or step history never sees it. Nothing you can see changes in this Android app.
+
 - Better charts and a theme choice for the cross-platform Cadence (STEPW-79). The Trend screen has a proper steps-per-day chart: rounded bars on a labelled axis, a dashed daily-goal line, and a readout when you hover, tap or use the arrow keys on a day. It also shows the average steps for each weekday and a table with the same numbers. Profile has an Appearance choice: follow the device, dark or light, kept after a restart. The chart colours were checked for colour-blind separation. Nothing you can see changes in this Android app.
 
 - New look and React shell for the cross-platform Cadence (STEPW-78). The `web/` app is now React 19 built with Vite, with one design token file (`web/design/tokens.json`, dark first, light supported) that generates the CSS. Today has a goal ring around the step count, the cards and tab bar follow the new design, and the Inter variable font is bundled so numbers line up and nothing loads from the network. Chart colours come from a validated colour-blind-safe set. Every screen text, button and saved value works as before: the same 13 browser checks pass unchanged. Nothing you can see changes in this Android app.
