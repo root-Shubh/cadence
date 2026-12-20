@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Cadence</string>
+    <string name="title_activity_main">Cadence</string>
+    <string name="package_name">com.cadence</string>
+    <string name="custom_url_scheme">com.cadence</string>
+    <string name="channel_counting">Step counting</string>
+    <string name="counting">Counting in the background</string>
+    <string name="recording_route">Counting and recording a route</string>
+    <string name="start">Start</string>
+    <string name="stop">Stop</string>
+    <string name="today">Today</string>
+    <string name="this_week">This week</string>
+    <string name="this_month">This month</string>
+    <string name="steps_label">steps today</string>
+    <string name="of_goal">%1$s of %2$s</string>
+    <string name="percent_of_goal">%1$d%% of %2$s steps</string>
+    <string name="widget_steps">Steps today</string>
+    <string name="widget_toggle">Start or stop counting</string>
+    <string name="widget_goals">Goals</string>
+    <plurals name="steps_today">
+        <item quantity="one">%d step today</item>
+        <item quantity="other">%d steps today</item>
+    </plurals>
+</resources>

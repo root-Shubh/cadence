@@ -7,9 +7,14 @@
 
 export type StepPermission = "granted" | "denied" | "prompt" | "unsupported";
 
+/** Steps in five-minute slots of one day: [slot 0..287, steps]. */
+export type Slots = readonly (readonly [number, number])[];
+
 export interface StepReading {
   /** Steps taken since local midnight on the device. */
   readonly stepsToday: number;
+  /** Whether background counting is on; absent where the platform counts by itself. */
+  readonly counting?: boolean;
   /** Milliseconds since 1970 when the count was read. */
   readonly readAtMs: number;
 }
