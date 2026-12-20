@@ -7,10 +7,11 @@ import { ProfileStore, type ProfileState } from "../data/profiles.ts";
 import { validateProfile } from "../data/validation.ts";
 import type { KeyValueStorage } from "../data/storage.ts";
 import { RouteStore, type SavedRoute } from "../data/routes.ts";
+import { SlotStore, type SlotDays } from "../data/slots.ts";
 import type { StepCounterPlugin, StepPermission } from "../platform/stepCounter.ts";
 import { collectDebugInfo, type DebugInfo } from "./debug.ts";
 
-export type Tab = "today" | "trend" | "route" | "profile";
+export type Tab = "today" | "trend" | "pattern" | "route" | "profile";
 
 export interface Model {
   readonly todayIso: string;
@@ -27,6 +28,9 @@ export interface Model {
   readonly hasHistory: boolean;
   readonly routes: SavedRoute[];
   readonly debug: DebugInfo;
+  readonly slotDays: SlotDays;
+  /** Whether the background service is on; null where the platform counts by itself. */
+  readonly backgroundCounting: boolean | null;
 }
 
 const SEX: Record<string, Sex> = { MALE: "male", FEMALE: "female", OTHER: "other" };
@@ -76,6 +80,8 @@ export async function loadModel(
     trend30: computeTrend(records, todayIso, 30),
     hasHistory: saved.length > 0,
     routes: new RouteStore(storage).list(),
+    slotDays: new SlotStore(storage).all(),
+    backgroundCounting: reading?.counting ?? null,
     debug: collectDebugInfo(storage, { available, permission }, reading ? reading.readAtMs : null),
   };
 }

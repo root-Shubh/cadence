@@ -3,6 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { buildGpx, RouteStore } from "../data/routes.ts";
 import { HistoryStore } from "../data/history.ts";
 import { ProfileStore } from "../data/profiles.ts";
+import { SlotStore } from "../data/slots.ts";
+import { calibrateStride } from "../domain/calibration.ts";
+import type { DevicePlugin } from "../platform/device.ts";
+import { PatternScreen } from "../ui/PatternScreen.tsx";
 import type { KeyValueStorage } from "../data/storage.ts";
 import type { LocationSource } from "../platform/location.ts";
 import type { StepCounterPlugin } from "../platform/stepCounter.ts";
@@ -10,9 +14,11 @@ import { exportCsv, importCsv, loadSampleData, saveGoals, saveProfile } from "..
 import { localIsoDate } from "../ui/format.ts";
 import { loadModel, type Model, type Tab } from "../ui/model.ts";
 import { RouteSession } from "../ui/routeSession.ts";
+import { Onboarding } from "../ui/Onboarding.tsx";
+import { isOnboarded, markOnboarded } from "../ui/onboarding.ts";
+import { applyTheme, loadTheme, saveTheme, type ThemePref } from "../ui/theme.ts";
 import { ProfileScreen, RouteScreen, Shell, TodayScreen, TrendScreen } from "../ui/screens.tsx";
 import { EMPTY_FORM, IDLE_ROUTE, type ProfileForm } from "../ui/types.ts";
-import { widgetContent, type WidgetContent } from "../ui/widgetContent.ts";
 
 export interface AppDeps {
   readonly storage: KeyValueStorage;
@@ -20,7 +26,8 @@ export interface AppDeps {
   /** null where the device cannot share its location. */
   readonly location: LocationSource | null;
   /** Tells the Home Screen widget what to show; does nothing outside the native app. */
-  readonly syncWidget: (content: WidgetContent) => Promise<boolean>;
+  /** The Android service's extras; null elsewhere. */
+  readonly device: DevicePlugin | null;
 }
 
 function download(name: string, blob: Blob): void {
@@ -31,7 +38,7 @@ function download(name: string, blob: Blob): void {
   URL.revokeObjectURL(a.href);
 }
 
-export function App({ storage, stepCounter, location, syncWidget }: AppDeps) {
+export function App({ storage, stepCounter, location, device }: AppDeps) {
   const [tab, setTab] = useState<Tab>("today");
   const [windowDays, setWindowDays] = useState<7 | 30>(7);
   const [form, setForm] = useState<ProfileForm>(EMPTY_FORM);
@@ -39,23 +46,30 @@ export function App({ storage, stepCounter, location, syncWidget }: AppDeps) {
   const [routeMessage, setRouteMessage] = useState<string | null>(null);
   const [model, setModel] = useState<Model | null>(null);
   const [rev, setRev] = useState(0);
+  const [theme, setTheme] = useState<ThemePref>(() => loadTheme(storage));
+  const [onboarding, setOnboarding] = useState(() => !isOnboarded(storage));
   const session = useRef<RouteSession | null>(null);
+  const walk = useRef<{ session: RouteSession; fromSteps: number } | null>(null);
+  const [calibrationMessage, setCalibrationMessage] = useState<string | null>(null);
   const tabRef = useRef<Tab>(tab);
   tabRef.current = tab;
 
   const reload = useCallback(() => setRev((r) => r + 1), []);
+
+  useEffect(() => applyTheme(document.documentElement, theme), [theme]);
 
   useEffect(() => {
     let alive = true;
     void loadModel(storage, stepCounter, localIsoDate(new Date())).then((m) => {
       if (!alive) return;
       setModel(m);
-      void syncWidget(widgetContent(m.stepsToday, m.goals.dailySteps));
+      const { dailySteps, weeklySteps, monthlySteps } = m.goals;
+      void device?.setGoals({ daily: dailySteps ?? 0, weekly: weeklySteps ?? 0, monthly: monthlySteps ?? 0 }).catch(() => {});
     });
     return () => {
       alive = false;
     };
-  }, [rev, storage, stepCounter, syncWidget]);
+  }, [rev, storage, stepCounter, device]);
 
   // While Today is open, pick up new steps every few seconds.
   useEffect(() => {
@@ -64,6 +78,19 @@ export function App({ storage, stepCounter, location, syncWidget }: AppDeps) {
     }, 5000);
     return () => clearInterval(id);
   }, [tab, reload]);
+
+  // A recording the service kept running while the app was closed carries on here.
+  useEffect(() => {
+    if (!device || !location) return;
+    void device.readRoute({ from: 0 }).then(({ recording }) => {
+      if (recording && !session.current) {
+        session.current = new RouteSession(location, Date.now, () => {
+          if (tabRef.current === "route") reload();
+        });
+        reload();
+      }
+    }, () => {});
+  }, [device, location, reload]);
 
   // Counting starts at launch when permission is already granted.
   useEffect(() => {
@@ -89,6 +116,27 @@ export function App({ storage, stepCounter, location, syncWidget }: AppDeps) {
   };
 
   if (model === null) return null;
+  if (onboarding) {
+    return (
+      <Onboarding
+        canCount={model.counting.available}
+        permissionNeeded={model.counting.permission !== "granted"}
+        on={{
+          onSaveProfile: (v) => saveProfile(storage, { height: v["height"] ?? "", weight: v["weight"] ?? "", age: v["age"] ?? "", sex: v["sex"] ?? "", stride: "" }),
+          onSaveGoal: (daily) => saveGoals(storage, { daily, weekly: "", monthly: "" }),
+          onAllowSteps: () => void stepCounter.requestPermission().then(async (r) => {
+            if (r.status === "granted") await stepCounter.start();
+            reload();
+          }),
+          onDone: () => {
+            markOnboarded(storage);
+            setOnboarding(false);
+            reload();
+          },
+        }}
+      />
+    );
+  }
   const profiles = new ProfileStore(storage);
   const go = (next: Tab) => {
     setTab(next);
@@ -100,6 +148,7 @@ export function App({ storage, stepCounter, location, syncWidget }: AppDeps) {
     body = (
       <TodayScreen
         m={model}
+        onCounting={(on) => void (on ? stepCounter.start() : stepCounter.stop()).then(reload)}
         onAllow={() => void stepCounter.requestPermission().then(async (r) => {
           if (r.status === "granted") await stepCounter.start();
           reload();
@@ -108,6 +157,8 @@ export function App({ storage, stepCounter, location, syncWidget }: AppDeps) {
     );
   } else if (tab === "trend") {
     body = <TrendScreen m={model} windowDays={windowDays} onWindow={setWindowDays} />;
+  } else if (tab === "pattern") {
+    body = <PatternScreen slotDays={model.slotDays} todayIso={model.todayIso} />;
   } else if (tab === "route") {
     const live = session.current?.live() ?? IDLE_ROUTE;
     body = (
@@ -126,10 +177,14 @@ export function App({ storage, stepCounter, location, syncWidget }: AppDeps) {
             reload();
           },
           onStop: () => {
-            const saved = session.current?.finish(new RouteStore(storage), crypto.randomUUID()) ?? false;
-            setRouteMessage(saved ? "Route saved." : "Not enough movement to save a route.");
-            session.current = null;
-            reload();
+            const current = session.current;
+            if (!current) return;
+            void current.drain().then(() => {
+              const saved = current.finish(new RouteStore(storage), crypto.randomUUID());
+              setRouteMessage(saved ? "Route saved." : "Not enough movement to save a route.");
+              session.current = null;
+              reload();
+            });
           },
           onExport: (id) => {
             const route = new RouteStore(storage).list().find((r) => r.id === id);
@@ -151,7 +206,49 @@ export function App({ storage, stepCounter, location, syncWidget }: AppDeps) {
         m={model}
         form={form}
         formKey={formKey}
+        theme={theme}
+        calibration={
+          location && model.counting.available
+            ? {
+                message: walk.current?.session.error ?? calibrationMessage,
+                walking: walk.current
+                  ? { steps: Math.max(0, model.stepsToday - walk.current.fromSteps), distanceM: walk.current.session.live().distanceM }
+                  : null,
+              }
+            : null
+        }
         on={{
+          onCalibrateStart: () => {
+            if (!location || session.current) {
+              setCalibrationMessage("Stop the route recording first.");
+              return;
+            }
+            setCalibrationMessage(null);
+            walk.current = { session: new RouteSession(location, Date.now, reload), fromSteps: model.stepsToday };
+            reload();
+          },
+          onCalibrateFinish: () => {
+            const current = walk.current;
+            if (!current) return;
+            void current.session.drain().then(async () => {
+              const steps = (await stepCounter.readToday()).stepsToday - current.fromSteps;
+              const result = calibrateStride(current.session.live().distanceM, steps);
+              current.session.discard();
+              walk.current = null;
+              if (result.ok && model.active) {
+                const p = model.active;
+                const errors = saveProfile(storage, { height: String(p.heightCm), weight: String(p.weightKg), age: String(p.age), sex: p.sex, stride: String(result.strideCm) });
+                setCalibrationMessage(errors.length ? "Save your body measurements first." : `Saved a stride of ${result.strideCm} cm.`);
+              } else {
+                setCalibrationMessage(result.ok ? "Save your body measurements first." : result.reason);
+              }
+              show(EMPTY_FORM);
+            });
+          },
+          onTheme: (next) => {
+            saveTheme(storage, next);
+            setTheme(next);
+          },
           onSelect: (id) => {
             profiles.select(id);
             reload();
@@ -192,6 +289,8 @@ export function App({ storage, stepCounter, location, syncWidget }: AppDeps) {
           onClearHistory: () => {
             if (window.confirm("Delete all step history? Profiles are kept.")) {
               new HistoryStore(storage).clear();
+              new SlotStore(storage).clear();
+              void device?.clearSteps().catch(() => {});
               show({ ...EMPTY_FORM, notice: "Step history deleted." });
             }
           },

@@ -2,12 +2,15 @@
 import type { ReactNode } from "react";
 import { formatCount, formatDistance, formatDuration, formatStart, goalPercent, percentLabel, progressFraction } from "./format.ts";
 import type { Model, Tab } from "./model.ts";
-import type { TrendSummary } from "../domain/trend.ts";
-import type { LiveRoute, ProfileForm } from "./types.ts";
+import { RouteMap } from "./RouteMap.tsx";
+import { TrendChart, TrendTable, WeekdayStrip } from "./TrendChart.tsx";
+import { THEME_CHOICES, type ThemePref } from "./theme.ts";
+import type { CalibrationView, LiveRoute, ProfileForm } from "./types.ts";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "today", label: "Today" },
   { id: "trend", label: "Trend" },
+  { id: "pattern", label: "Pattern" },
   { id: "route", label: "Route" },
   { id: "profile", label: "Profile" },
 ];
@@ -82,7 +85,7 @@ function Tile({ value, label }: { value: number; label: string }) {
   );
 }
 
-export function TodayScreen({ m, onAllow }: { m: Model; onAllow: () => void }) {
+export function TodayScreen({ m, onAllow, onCounting }: { m: Model; onAllow: () => void; onCounting: (on: boolean) => void }) {
   const goal = m.goals.dailySteps;
   const pct = goalPercent(m.stepsToday, goal);
   const d = m.day;
@@ -102,6 +105,16 @@ export function TodayScreen({ m, onAllow }: { m: Model; onAllow: () => void }) {
         ) : (
           <p className="muted">Set a daily goal in Profile</p>
         )}
+        {m.backgroundCounting !== null && m.counting.permission === "granted" ? (
+          <div className="counting">
+            <p className="muted" role="status">
+              {m.backgroundCounting ? "Counting in the background" : "Counting is paused"}
+            </p>
+            <button data-action="counting" className={m.backgroundCounting ? "" : "primary"} onClick={() => onCounting(!m.backgroundCounting)}>
+              {m.backgroundCounting ? "Stop counting" : "Start counting"}
+            </button>
+          </div>
+        ) : null}
       </section>
       <section className="card">
         <div className="stat">
@@ -134,23 +147,6 @@ export function TodayScreen({ m, onAllow }: { m: Model; onAllow: () => void }) {
   );
 }
 
-function Bars({ t }: { t: TrendSummary }) {
-  const max = Math.max(1, ...t.series.map((p) => p.steps));
-  const w = 100 / t.series.length;
-  return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="chart" role="img" aria-label={`Steps per day, last ${t.windowDays} days`}>
-      {t.series.map((p, i) => {
-        const h = (p.steps / max) * 100;
-        return (
-          <rect key={p.dateIso} x={(i * w + w * 0.12).toFixed(2)} y={(100 - h).toFixed(2)} width={(w * 0.76).toFixed(2)} height={h.toFixed(2)} className={p.missing ? "bar missing" : "bar"}>
-            <title>{`${p.dateIso}: ${p.missing ? "no data" : `${formatCount(p.steps)} steps`}`}</title>
-          </rect>
-        );
-      })}
-    </svg>
-  );
-}
-
 export function TrendScreen({ m, windowDays, onWindow }: { m: Model; windowDays: 7 | 30; onWindow: (d: 7 | 30) => void }) {
   const t = windowDays === 7 ? m.trend7 : m.trend30;
   const change = t.percentChangeSteps === null ? "No earlier period to compare" : `${percentLabel(t.percentChangeSteps)} vs the ${t.windowDays} days before`;
@@ -166,7 +162,8 @@ export function TrendScreen({ m, windowDays, onWindow }: { m: Model; windowDays:
         ))}
       </div>
       <section className="card">
-        <Bars t={t} />
+        <h2>Steps per day</h2>
+        <TrendChart t={t} goal={m.goals.dailySteps} />
         <p className="muted">
           {t.series[0]!.dateIso} to {t.endDateIso}
         </p>
@@ -188,6 +185,8 @@ export function TrendScreen({ m, windowDays, onWindow }: { m: Model; windowDays:
           </>
         )}
       </section>
+      <WeekdayStrip series={m.trend30.series} />
+      <TrendTable series={t.series} goal={m.goals.dailySteps} />
     </>
   );
 }
@@ -221,6 +220,7 @@ export function RouteScreen({ m, live, locationSupported, message, on }: { m: Mo
           <span id="route-time">{formatDuration(live.durationMs)}</span> · <span id="route-points">{live.points}</span> points
           {live.ignored ? ` · ${live.ignored} ignored` : ""}
         </p>
+        {live.path.length > 1 ? <RouteMap points={live.path} label="Route so far" /> : null}
         {live.recording ? (
           <button className="danger" data-action="route-stop" id="route-stop" onClick={on.onStop}>
             Stop and save
@@ -236,7 +236,8 @@ export function RouteScreen({ m, live, locationSupported, message, on }: { m: Mo
         {m.routes.length ? (
           <ul className="routes">
             {m.routes.map((r) => (
-              <li key={r.id} className="route" data-id={r.id}>
+              <li key={r.id} className="route with-map" data-id={r.id}>
+                <RouteMap points={r.points} label={`Shape of the route from ${formatStart(r.startedAtMs)}`} />
                 <div>
                   <strong>{formatDistance(r.distanceM)}</strong> in {formatDuration(r.durationMs)}
                   <br />
@@ -267,12 +268,10 @@ export function RouteScreen({ m, live, locationSupported, message, on }: { m: Mo
 
 function DebugPanel({ m }: { m: Model }) {
   const d = m.debug;
-  const t = d.tracker;
   const rows: [string, string][] = [
     ["Step counter", d.counter.available ? "available" : "not available"],
     ["Permission", d.counter.permission],
     ["Last sensor reading", d.lastReadAtMs === null ? "none this session" : new Date(d.lastReadAtMs).toISOString()],
-    ["Tracker", t ? `${t.dateIso}: ${t.steps} steps, sensor ${t.lastValue}` : "no sensor state saved"],
     ["Profiles", String(d.counts.profiles)],
     ["Days of history", String(d.counts.historyDays)],
     ["Saved routes", String(d.counts.routes)],
@@ -306,6 +305,9 @@ export interface ProfileHandlers {
   onImport: (file: File) => void;
   onSample: () => void;
   onClearHistory: () => void;
+  onCalibrateStart: () => void;
+  onCalibrateFinish: () => void;
+  onTheme: (t: ThemePref) => void;
 }
 
 function ErrorList({ items }: { items: readonly string[] }) {
@@ -320,7 +322,7 @@ function ErrorList({ items }: { items: readonly string[] }) {
 
 const fieldsOf = (form: HTMLFormElement): Record<string, string> => Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v)]));
 
-export function ProfileScreen({ m, form, formKey, on }: { m: Model; form: ProfileForm; formKey: number; on: ProfileHandlers }) {
+export function ProfileScreen({ m, form, formKey, theme, calibration, on }: { m: Model; form: ProfileForm; formKey: number; theme: ThemePref; calibration: CalibrationView | null; on: ProfileHandlers }) {
   const p = m.active;
   const val = (n: number | undefined) => (n && n > 0 ? String(n) : "");
   const imp = form.importResult;
@@ -401,6 +403,31 @@ export function ProfileScreen({ m, form, formKey, on }: { m: Model; form: Profil
           Save profile
         </button>
       </form>
+      {calibration ? (
+        <section className="card" id="calibration">
+          <h2>Calibrate stride</h2>
+          <p className="muted">Walk at least 50 steps outdoors in a fairly straight line. GPS distance divided by your steps gives your stride.</p>
+          {calibration.message ? (
+            <p className="notice" role="status" id="calibration-message">
+              {calibration.message}
+            </p>
+          ) : null}
+          {calibration.walking ? (
+            <>
+              <p className="mid">
+                {formatCount(calibration.walking.steps)} steps · {formatDistance(calibration.walking.distanceM)}
+              </p>
+              <button className="primary" data-action="calibrate-finish" onClick={on.onCalibrateFinish}>
+                Finish
+              </button>
+            </>
+          ) : (
+            <button data-action="calibrate-start" onClick={on.onCalibrateStart}>
+              Start walk
+            </button>
+          )}
+        </section>
+      ) : null}
       <form
         className="card"
         id="goals-form"
@@ -428,6 +455,16 @@ export function ProfileScreen({ m, form, formKey, on }: { m: Model; form: Profil
           Save goals
         </button>
       </form>
+      <section className="card" id="appearance">
+        <h2>Appearance</h2>
+        <div className="chips">
+          {THEME_CHOICES.map((c) => (
+            <button key={c.id} className="chip" data-action="theme" data-theme={c.id} aria-pressed={theme === c.id} onClick={() => on.onTheme(c.id)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+      </section>
       <section className="card">
         <h2>Your data</h2>
         {imp ? (

@@ -10,9 +10,11 @@ export class RouteSession {
   private readonly stopWatching: () => void;
   private readonly onChange: () => void;
   private stopped = false;
+  private readonly source: LocationSource;
   error: string | null = null;
 
   constructor(source: LocationSource, now: () => number, onChange: () => void) {
+    this.source = source;
     this.startedAtMs = now();
     this.onChange = onChange;
     this.stopWatching = source.watch(
@@ -36,7 +38,19 @@ export class RouteSession {
       durationMs: this.recorder.durationMs,
       points: this.recorder.points.length,
       ignored: this.recorder.rejectedCount,
+      path: this.recorder.points,
     };
+  }
+
+  /** Collects fixes still waiting on the device. */
+  drain(): Promise<void> {
+    return this.source.drain?.() ?? Promise.resolve();
+  }
+
+  /** Stops watching without saving. */
+  discard(): void {
+    this.stopped = true;
+    this.stopWatching();
   }
 
   /** Stops watching and saves the route. Returns false when there was too little to save. */

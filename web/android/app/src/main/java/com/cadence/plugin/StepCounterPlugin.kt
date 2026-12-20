@@ -3,12 +3,13 @@ package com.cadence.plugin
 import android.Manifest
 import android.content.Context
 import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
+import android.os.Build
+import com.cadence.steps.RouteLog
+import com.cadence.steps.StepService
+import com.cadence.steps.StepStore
+import com.cadence.steps.Widgets
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
@@ -18,104 +19,150 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 
-/**
- * Raw Android step sensor for the web layer (STEPW-73). It reports facts only; the rules for
- * turning them into "steps today" live in web/src/platform/dayTracker.ts, where they are tested.
- *
- * NOT COMPILED OR RUN in the session that wrote it (no Android build there). Treat as a first
- * draft to build and check on a device. See web/native/README.md.
- */
+/** The web app's door to the background counter. */
 @CapacitorPlugin(
     name = "StepCounter",
-    permissions = [Permission(strings = [Manifest.permission.ACTIVITY_RECOGNITION], alias = "activity")],
+    permissions = [
+        Permission(strings = [Manifest.permission.ACTIVITY_RECOGNITION], alias = "activity"),
+        Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notifications"),
+        Permission(
+            strings = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION],
+            alias = "location",
+        ),
+    ],
 )
-class StepCounterPlugin : Plugin(), SensorEventListener {
+class StepCounterPlugin : Plugin() {
 
-    private val sensorManager: SensorManager by lazy {
-        context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private fun hasSensor(): Boolean {
+        val sensors = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        return sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null ||
+            sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
     }
-    private val counter: Sensor? by lazy { sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) }
 
-    /** Latest cumulative-since-boot value, or null until the sensor has reported once. */
-    @Volatile private var latest: Float? = null
-    private var listening = false
-    private val main = Handler(Looper.getMainLooper())
-
-    private fun permissionStatus(): String = when (getPermissionState("activity")) {
-        PermissionState.GRANTED -> "granted"
-        PermissionState.DENIED -> "denied"
-        else -> "prompt"
+    /** Below Android 10 counting steps needs no permission. */
+    private fun permissionStatus(): String = when {
+        !hasSensor() -> "unsupported"
+        Build.VERSION.SDK_INT < 29 -> "granted"
+        else -> when (getPermissionState("activity")) {
+            PermissionState.GRANTED -> "granted"
+            PermissionState.DENIED -> "denied"
+            else -> "prompt"
+        }
     }
+
+    private fun status() = JSObject().put("status", permissionStatus())
 
     @PluginMethod
     fun isAvailable(call: PluginCall) {
-        call.resolve(JSObject().put("available", counter != null))
+        call.resolve(JSObject().put("available", hasSensor()))
     }
 
     @PluginMethod
     fun checkPermission(call: PluginCall) {
-        call.resolve(JSObject().put("status", if (counter == null) "unsupported" else permissionStatus()))
+        call.resolve(status())
     }
 
     @PluginMethod
     fun requestPermission(call: PluginCall) {
-        if (counter == null) return call.resolve(JSObject().put("status", "unsupported"))
-        if (getPermissionState("activity") == PermissionState.GRANTED) {
-            return call.resolve(JSObject().put("status", "granted"))
+        when (permissionStatus()) {
+            "granted", "unsupported" -> call.resolve(status())
+            else -> requestPermissionForAlias("activity", call, "activityResult")
         }
-        requestPermissionForAlias("activity", call, "permissionResult")
     }
 
     @PermissionCallback
-    private fun permissionResult(call: PluginCall) {
-        call.resolve(JSObject().put("status", permissionStatus()))
+    private fun activityResult(call: PluginCall) {
+        val ask = permissionStatus() == "granted" && Build.VERSION.SDK_INT >= 33 &&
+            getPermissionState("notifications") != PermissionState.GRANTED
+        if (ask) requestPermissionForAlias("notifications", call, "notificationResult") else call.resolve(status())
+    }
+
+    /** Counting works either way; the answer only decides whether the notification is visible. */
+    @PermissionCallback
+    private fun notificationResult(call: PluginCall) {
+        call.resolve(status())
     }
 
     @PluginMethod
     fun start(call: PluginCall) {
-        startListening()
+        StepStore.setCounting(context, true)
+        StepService.start(context)
         call.resolve()
     }
 
     @PluginMethod
     fun stop(call: PluginCall) {
-        if (listening) sensorManager.unregisterListener(this)
-        listening = false
+        StepStore.setCounting(context, false)
+        RouteLog.end(context)
+        StepService.stop(context)
+        Widgets.refresh(context)
         call.resolve()
     }
 
     @PluginMethod
     fun readRaw(call: PluginCall) {
-        if (counter == null) return call.reject("No step counter on this device")
-        startListening()
-        val known = latest
-        if (known != null) return call.resolve(reading(known))
-        // The sensor reports on registration; wait briefly for the first value.
-        main.postDelayed({
-            val value = latest
-            if (value != null) call.resolve(reading(value)) else call.reject("Step sensor gave no reading")
-        }, FIRST_READING_WAIT_MS)
+        call.resolve(
+            JSObject()
+                .put("mode", "service")
+                .put("counting", StepStore.counting(context))
+                .put("days", JSArray(StepStore.export(context).toString())),
+        )
     }
 
-    private fun reading(value: Float): JSObject =
-        JSObject()
-            .put("mode", "sinceBoot")
-            .put("value", value.toDouble())
-            .put("bootTimeMs", System.currentTimeMillis() - SystemClock.elapsedRealtime())
-
-    private fun startListening() {
-        if (listening) return
-        val sensor = counter ?: return
-        listening = sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+    @PluginMethod
+    fun setGoals(call: PluginCall) {
+        StepStore.setGoals(
+            context, call.getInt("daily", 0) ?: 0, call.getInt("weekly", 0) ?: 0, call.getInt("monthly", 0) ?: 0,
+        )
+        Widgets.refresh(context)
+        call.resolve()
     }
 
-    override fun onSensorChanged(event: SensorEvent) {
-        if (event.sensor.type == Sensor.TYPE_STEP_COUNTER && event.values.isNotEmpty()) latest = event.values[0]
+    @PluginMethod
+    fun clearSteps(call: PluginCall) {
+        StepStore.clear(context)
+        Widgets.refresh(context)
+        call.resolve()
     }
 
-    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    @PluginMethod
+    fun startRoute(call: PluginCall) {
+        if (getPermissionState("location") == PermissionState.GRANTED) {
+            beginRoute(call)
+        } else {
+            requestPermissionForAlias("location", call, "locationResult")
+        }
+    }
 
-    private companion object {
-        const val FIRST_READING_WAIT_MS = 1500L
+    @PermissionCallback
+    private fun locationResult(call: PluginCall) {
+        if (StepService.allowed(context, Manifest.permission.ACCESS_FINE_LOCATION)) {
+            beginRoute(call)
+        } else {
+            call.reject("Precise location is blocked. Allow it for Cadence in your settings, then try again.")
+        }
+    }
+
+    private fun beginRoute(call: PluginCall) {
+        // Keeps a recording that is already running: the app may have been closed and reopened.
+        if (!RouteLog.recording(context)) RouteLog.begin(context)
+        StepService.start(context)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun readRoute(call: PluginCall) {
+        call.resolve(
+            JSObject()
+                .put("recording", RouteLog.recording(context))
+                .put("fixes", JSArray(RouteLog.read(context, call.getInt("from", 0) ?: 0).toString())),
+        )
+    }
+
+    @PluginMethod
+    fun stopRoute(call: PluginCall) {
+        RouteLog.end(context)
+        if (StepStore.counting(context)) StepService.start(context) else StepService.stop(context)
+        call.resolve()
     }
 }

@@ -19,7 +19,8 @@ describe("RouteSession", () => {
     let changes = 0;
     const s = new RouteSession(source, () => 1_000, () => changes++);
     h.fix(fix(0, 1000)); h.fix(fix(0.0001, 11_000)); h.fix(fix(0.0001, 12_000)); // last one is jitter
-    assert.deepEqual(s.live(), { recording: true, distanceM: s.live().distanceM, durationMs: 10_000, points: 2, ignored: 1 });
+    assert.deepEqual(s.live(), { recording: true, distanceM: s.live().distanceM, durationMs: 10_000, points: 2, ignored: 1, path: s.live().path });
+    assert.equal(s.live().path.length, 2);
     assert.ok(Math.abs(s.live().distanceM - 11.12) < 0.05);
     const store = new RouteStore(new MemoryStorage());
     assert.equal(s.finish(store, "r1"), true);
