@@ -1,0 +1,93 @@
+/* Generated from design/tokens.json by scripts/tokens.mjs. Do not edit by hand. */
+:root {
+  color-scheme: dark;
+  --c-bg: #0B1110;
+  --c-surface: #101917;
+  --c-raised: #16221F;
+  --c-line: #25332F;
+  --c-line-strong: #3A4C46;
+  --c-text: #E7F0ED;
+  --c-muted: #9BB0A9;
+  --c-accent-ink: #2FD0AE;
+  --c-accent-fill: #2FD0AE;
+  --c-on-accent: #04140F;
+  --c-series-1: #00A888;
+  --c-series-2: #E76624;
+  --c-series-3: #338CED;
+  --c-heat-1: #A9571D;
+  --c-heat-2: #C96E26;
+  --c-heat-3: #E58C3A;
+  --c-heat-4: #F6B565;
+  --c-danger: #FF8F7E;
+  --c-warning: #FBB315;
+  --c-focus: #FFFFFF;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-1: 10px;
+  --radius-2: 18px;
+  --radius-3: 999px;
+  --tap: 48px;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-hero: 3.25rem;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-1: 120ms;
+  --dur-2: 240ms;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --c-bg: #F6F9F8;
+    --c-surface: #FFFFFF;
+    --c-raised: #EDF3F1;
+    --c-line: #DAE4E0;
+    --c-line-strong: #B7C7C1;
+    --c-text: #13201C;
+    --c-muted: #51645E;
+    --c-accent-ink: #00705C;
+    --c-accent-fill: #00705C;
+    --c-on-accent: #FFFFFF;
+    --c-series-1: #00B894;
+    --c-series-2: #F47230;
+    --c-series-3: #257DE0;
+    --c-heat-1: #E9A23B;
+    --c-heat-2: #D9822B;
+    --c-heat-3: #C0601C;
+    --c-heat-4: #9A4412;
+    --c-danger: #B3261E;
+    --c-warning: #8A5A00;
+    --c-focus: #13201C;
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --c-bg: #F6F9F8;
+  --c-surface: #FFFFFF;
+  --c-raised: #EDF3F1;
+  --c-line: #DAE4E0;
+  --c-line-strong: #B7C7C1;
+  --c-text: #13201C;
+  --c-muted: #51645E;
+  --c-accent-ink: #00705C;
+  --c-accent-fill: #00705C;
+  --c-on-accent: #FFFFFF;
+  --c-series-1: #00B894;
+  --c-series-2: #F47230;
+  --c-series-3: #257DE0;
+  --c-heat-1: #E9A23B;
+  --c-heat-2: #D9822B;
+  --c-heat-3: #C0601C;
+  --c-heat-4: #9A4412;
+  --c-danger: #B3261E;
+  --c-warning: #8A5A00;
+  --c-focus: #13201C;
+}

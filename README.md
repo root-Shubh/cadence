@@ -1,25 +1,30 @@
 # Cadence
 
-Cadence is an offline Android pedometer. It counts steps from the phone's
-sensors and estimates distance, walking calories, basal metabolic rate (BMR)
-and resting metabolic rate (RMR) from your profile. All data stays on the device.
+An offline pedometer for Android and iOS, with a desktop companion. No account, no internet, no ads.
+
+- Counts steps in the background, with a notification and three Home Screen widgets (Android).
+- Distance, calories, BMR and RMR from your profile; daily, weekly and monthly goals.
+- Trends, time-of-day patterns and walks.
+- Route recording with GPS, drawn on the phone and exported as GPX.
+- Stride calibration from a measured walk. CSV export and import.
 
 ## Build
 
+The app is in [`web/`](web/README.md).
+
 ```sh
-./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest
+cd web
+npm install
+npm test
+npm run android:debug
 ```
 
-On Windows, use `gradlew.bat` instead of `./gradlew`.
+## Documents
 
-## Documentation
-
-- [User guide](docs/user-guide.md): what the app shows and how numbers are calculated.
-- [Contributing](docs/contributing.md): the development process, branches, commits and CI.
-- [Changelog](CHANGELOG.md)
+[User guide](docs/user-guide.md) · [Privacy](PRIVACY.md) · [Releasing](docs/releasing.md) ·
+[Store listing](docs/store-listing.md) · [Contributing](docs/contributing.md) ·
+[Changelog](CHANGELOG.md) · [Third-party notices](docs/third-party-notices.md)
 
 ## License
 
-Proprietary. Copyright (c) 2026 root-Shubh. All rights reserved. No use, copying,
-modification or distribution is permitted without written permission. See [LICENSE](LICENSE).
+Proprietary. Copyright (c) 2026 root-Shubh. All rights reserved. See [LICENSE](LICENSE).
