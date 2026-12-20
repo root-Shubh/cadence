@@ -1,16 +1,17 @@
-# Gradle and Android build output
+# Android build output
 .gradle/
 build/
-*/build/
 local.properties
 .idea/
 *.iml
-captures/
-.externalNativeBuild/
-.cxx/
 
-# Keystores and secrets: never commit
+# Keys and secrets: never commit
 *.jks
 *.keystore
 keystore.properties
 .env
+
+# Web
+node_modules/
+dist/
+e2e-shots/

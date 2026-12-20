@@ -2,6 +2,7 @@
 import { buildDailyCsv, csvFileName, mergeImported, parseDailyCsv, type CsvDailyRow, type CsvImportResult } from "../data/csv.ts";
 import { GoalsStore, parseGoalInput } from "../data/goalsStore.ts";
 import { HistoryStore } from "../data/history.ts";
+import { SlotStore } from "../data/slots.ts";
 import { ProfileStore } from "../data/profiles.ts";
 import type { KeyValueStorage } from "../data/storage.ts";
 import { validateProfile } from "../data/validation.ts";
@@ -83,4 +84,11 @@ export function loadSampleData(storage: KeyValueStorage, todayIso: string): void
     days.push({ dateIso, steps: Math.round(8000 + 4000 * Math.sin(back * 0.9)) });
   }
   history.replaceAll([...history.list().filter((x) => !days.some((s) => s.dateIso === x.dateIso)), ...days]);
+  const slots = new SlotStore(storage);
+  for (const day of days.slice(0, 6)) {
+    // A morning walk, lunch and an evening walk that add up to roughly the day.
+    const part = (from: number, count: number, share: number) =>
+      Array.from({ length: count }, (_, i) => [from + i, Math.max(1, Math.round((day.steps * share) / count))] as [number, number]);
+    slots.set(day.dateIso, [...part(96, 8, 0.35), ...part(150, 5, 0.2), ...part(222, 9, 0.45)]);
+  }
 }

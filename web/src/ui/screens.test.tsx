@@ -21,7 +21,7 @@ const phone = (steps: number): StepCounterPlugin => ({
 const noop = () => undefined;
 const profileHandlers: ProfileHandlers = {
   onSelect: noop, onAdd: noop, onRename: noop, onDelete: noop, onSaveProfile: noop, onSaveGoals: noop,
-  onExport: noop, onImport: noop, onSample: noop, onClearHistory: noop, onTheme: noop,
+  onExport: noop, onImport: noop, onSample: noop, onClearHistory: noop, onTheme: noop, onCalibrateStart: noop, onCalibrateFinish: noop,
 };
 const routeHandlers: RouteHandlers = { onStart: noop, onStop: noop, onExport: noop, onDelete: noop };
 const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node);
@@ -29,7 +29,7 @@ const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStati
 describe("Today", () => {
   it("fresh app: asks for a profile and a goal, and says counting is unavailable", async () => {
     const m = await loadModel(new MemoryStorage(), web, today);
-    const out = html(<TodayScreen m={m} onAllow={noop} />);
+    const out = html(<TodayScreen onCounting={() => undefined} m={m} onAllow={noop} />);
     expect(out).toMatch(/Add your profile to see calories/);
     expect(out).toMatch(/Set a daily goal in Profile/);
     expect(out).toMatch(/no step counter/);
@@ -41,7 +41,7 @@ describe("Today", () => {
     saveProfile(s, good);
     saveGoals(s, { daily: "10000", weekly: "", monthly: "" });
     const m = await loadModel(s, phone(5000), today);
-    const out = html(<TodayScreen m={m} onAllow={noop} />);
+    const out = html(<TodayScreen onCounting={() => undefined} m={m} onAllow={noop} />);
     expect(out).toMatch(/id="steps-today">5,000</);
     expect(out).toMatch(/5,000 of 10,000 steps today \(50%\)/);
     expect(out).toMatch(/id="distance">3\.53 km</); // 5000 steps * 70.55 cm = 3527.5 m
@@ -53,20 +53,20 @@ describe("Today", () => {
     const circumference = 2 * Math.PI * 102;
     const s = new MemoryStorage();
     saveGoals(s, { daily: "10000", weekly: "", monthly: "" });
-    const half = html(<TodayScreen m={await loadModel(s, phone(5000), today)} onAllow={noop} />);
+    const half = html(<TodayScreen onCounting={() => undefined} m={await loadModel(s, phone(5000), today)} onAllow={noop} />);
     const offset = Number(/class="arc"[^>]*stroke-dashoffset="([\d.]+)"/.exec(half)?.[1]);
     expect(offset).toBeCloseTo(circumference / 2, 1);
-    const over = html(<TodayScreen m={await loadModel(s, phone(25000), today)} onAllow={noop} />);
+    const over = html(<TodayScreen onCounting={() => undefined} m={await loadModel(s, phone(25000), today)} onAllow={noop} />);
     expect(Number(/class="arc"[^>]*stroke-dashoffset="([\d.]+|0)"/.exec(over)?.[1])).toBe(0);
-    const none = html(<TodayScreen m={await loadModel(new MemoryStorage(), phone(5000), today)} onAllow={noop} />);
+    const none = html(<TodayScreen onCounting={() => undefined} m={await loadModel(new MemoryStorage(), phone(5000), today)} onAllow={noop} />);
     expect(Number(/class="arc"[^>]*stroke-dashoffset="([\d.]+)"/.exec(none)?.[1])).toBeCloseTo(circumference, 1);
   });
 
   it("asks for permission, with different words once it was denied", async () => {
     const ask: StepCounterPlugin = { ...phone(0), checkPermission: async () => ({ status: "prompt" }) };
-    expect(html(<TodayScreen m={await loadModel(new MemoryStorage(), ask, today)} onAllow={noop} />)).toMatch(/Allow step counting/);
+    expect(html(<TodayScreen onCounting={() => undefined} m={await loadModel(new MemoryStorage(), ask, today)} onAllow={noop} />)).toMatch(/Allow step counting/);
     const denied: StepCounterPlugin = { ...phone(0), checkPermission: async () => ({ status: "denied" }) };
-    expect(html(<TodayScreen m={await loadModel(new MemoryStorage(), denied, today)} onAllow={noop} />)).toMatch(/blocked/);
+    expect(html(<TodayScreen onCounting={() => undefined} m={await loadModel(new MemoryStorage(), denied, today)} onAllow={noop} />)).toMatch(/blocked/);
   });
 });
 
@@ -97,7 +97,7 @@ describe("Profile", () => {
     const s = new MemoryStorage();
     new ProfileStore(s).addProfile("<script>alert(1)</script>");
     const m = await loadModel(s, web, today);
-    const out = html(<ProfileScreen m={m} form={{ ...EMPTY_FORM, errors: ["<b>x</b>"] }} formKey={0} theme="system" on={profileHandlers} />);
+    const out = html(<ProfileScreen calibration={null} m={m} form={{ ...EMPTY_FORM, errors: ["<b>x</b>"] }} formKey={0} theme="system" on={profileHandlers} />);
     expect(out).not.toMatch(/<script>|<b>x/);
     expect(out).toMatch(/&lt;script&gt;/);
   });
@@ -106,7 +106,7 @@ describe("Profile", () => {
     const s = new MemoryStorage();
     s.set("cadence.profiles", "garbage");
     const m = await loadModel(s, web, today);
-    expect(html(<ProfileScreen m={m} form={EMPTY_FORM} formKey={0} theme="system" on={profileHandlers} />)).toMatch(/No profile yet/);
+    expect(html(<ProfileScreen calibration={null} m={m} form={EMPTY_FORM} formKey={0} theme="system" on={profileHandlers} />)).toMatch(/No profile yet/);
   });
 });
 
@@ -174,7 +174,7 @@ describe("Trend chart (STEPW-79)", () => {
 describe("Appearance", () => {
   it("offers device, dark and light, with the current choice pressed", async () => {
     const m = await loadModel(new MemoryStorage(), web, today);
-    const out = html(<ProfileScreen m={m} form={EMPTY_FORM} formKey={0} theme="light" on={profileHandlers} />);
+    const out = html(<ProfileScreen calibration={null} m={m} form={EMPTY_FORM} formKey={0} theme="light" on={profileHandlers} />);
     expect(out).toMatch(/id="appearance"/);
     expect(out).toMatch(/data-theme="light"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-theme="light"/);
     expect(out).toMatch(/data-theme="dark"[^>]*aria-pressed="false"|aria-pressed="false"[^>]*data-theme="dark"/);

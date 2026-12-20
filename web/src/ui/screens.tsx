@@ -2,13 +2,15 @@
 import type { ReactNode } from "react";
 import { formatCount, formatDistance, formatDuration, formatStart, goalPercent, percentLabel, progressFraction } from "./format.ts";
 import type { Model, Tab } from "./model.ts";
+import { RouteMap } from "./RouteMap.tsx";
 import { TrendChart, TrendTable, WeekdayStrip } from "./TrendChart.tsx";
 import { THEME_CHOICES, type ThemePref } from "./theme.ts";
-import type { LiveRoute, ProfileForm } from "./types.ts";
+import type { CalibrationView, LiveRoute, ProfileForm } from "./types.ts";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "today", label: "Today" },
   { id: "trend", label: "Trend" },
+  { id: "pattern", label: "Pattern" },
   { id: "route", label: "Route" },
   { id: "profile", label: "Profile" },
 ];
@@ -83,7 +85,7 @@ function Tile({ value, label }: { value: number; label: string }) {
   );
 }
 
-export function TodayScreen({ m, onAllow }: { m: Model; onAllow: () => void }) {
+export function TodayScreen({ m, onAllow, onCounting }: { m: Model; onAllow: () => void; onCounting: (on: boolean) => void }) {
   const goal = m.goals.dailySteps;
   const pct = goalPercent(m.stepsToday, goal);
   const d = m.day;
@@ -103,6 +105,16 @@ export function TodayScreen({ m, onAllow }: { m: Model; onAllow: () => void }) {
         ) : (
           <p className="muted">Set a daily goal in Profile</p>
         )}
+        {m.backgroundCounting !== null && m.counting.permission === "granted" ? (
+          <div className="counting">
+            <p className="muted" role="status">
+              {m.backgroundCounting ? "Counting in the background" : "Counting is paused"}
+            </p>
+            <button data-action="counting" className={m.backgroundCounting ? "" : "primary"} onClick={() => onCounting(!m.backgroundCounting)}>
+              {m.backgroundCounting ? "Stop counting" : "Start counting"}
+            </button>
+          </div>
+        ) : null}
       </section>
       <section className="card">
         <div className="stat">
@@ -208,6 +220,7 @@ export function RouteScreen({ m, live, locationSupported, message, on }: { m: Mo
           <span id="route-time">{formatDuration(live.durationMs)}</span> · <span id="route-points">{live.points}</span> points
           {live.ignored ? ` · ${live.ignored} ignored` : ""}
         </p>
+        {live.path.length > 1 ? <RouteMap points={live.path} label="Route so far" /> : null}
         {live.recording ? (
           <button className="danger" data-action="route-stop" id="route-stop" onClick={on.onStop}>
             Stop and save
@@ -223,7 +236,8 @@ export function RouteScreen({ m, live, locationSupported, message, on }: { m: Mo
         {m.routes.length ? (
           <ul className="routes">
             {m.routes.map((r) => (
-              <li key={r.id} className="route" data-id={r.id}>
+              <li key={r.id} className="route with-map" data-id={r.id}>
+                <RouteMap points={r.points} label={`Shape of the route from ${formatStart(r.startedAtMs)}`} />
                 <div>
                   <strong>{formatDistance(r.distanceM)}</strong> in {formatDuration(r.durationMs)}
                   <br />
@@ -254,12 +268,10 @@ export function RouteScreen({ m, live, locationSupported, message, on }: { m: Mo
 
 function DebugPanel({ m }: { m: Model }) {
   const d = m.debug;
-  const t = d.tracker;
   const rows: [string, string][] = [
     ["Step counter", d.counter.available ? "available" : "not available"],
     ["Permission", d.counter.permission],
     ["Last sensor reading", d.lastReadAtMs === null ? "none this session" : new Date(d.lastReadAtMs).toISOString()],
-    ["Tracker", t ? `${t.dateIso}: ${t.steps} steps, sensor ${t.lastValue}` : "no sensor state saved"],
     ["Profiles", String(d.counts.profiles)],
     ["Days of history", String(d.counts.historyDays)],
     ["Saved routes", String(d.counts.routes)],
@@ -293,6 +305,8 @@ export interface ProfileHandlers {
   onImport: (file: File) => void;
   onSample: () => void;
   onClearHistory: () => void;
+  onCalibrateStart: () => void;
+  onCalibrateFinish: () => void;
   onTheme: (t: ThemePref) => void;
 }
 
@@ -308,7 +322,7 @@ function ErrorList({ items }: { items: readonly string[] }) {
 
 const fieldsOf = (form: HTMLFormElement): Record<string, string> => Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v)]));
 
-export function ProfileScreen({ m, form, formKey, theme, on }: { m: Model; form: ProfileForm; formKey: number; theme: ThemePref; on: ProfileHandlers }) {
+export function ProfileScreen({ m, form, formKey, theme, calibration, on }: { m: Model; form: ProfileForm; formKey: number; theme: ThemePref; calibration: CalibrationView | null; on: ProfileHandlers }) {
   const p = m.active;
   const val = (n: number | undefined) => (n && n > 0 ? String(n) : "");
   const imp = form.importResult;
@@ -389,6 +403,31 @@ export function ProfileScreen({ m, form, formKey, theme, on }: { m: Model; form:
           Save profile
         </button>
       </form>
+      {calibration ? (
+        <section className="card" id="calibration">
+          <h2>Calibrate stride</h2>
+          <p className="muted">Walk at least 50 steps outdoors in a fairly straight line. GPS distance divided by your steps gives your stride.</p>
+          {calibration.message ? (
+            <p className="notice" role="status" id="calibration-message">
+              {calibration.message}
+            </p>
+          ) : null}
+          {calibration.walking ? (
+            <>
+              <p className="mid">
+                {formatCount(calibration.walking.steps)} steps · {formatDistance(calibration.walking.distanceM)}
+              </p>
+              <button className="primary" data-action="calibrate-finish" onClick={on.onCalibrateFinish}>
+                Finish
+              </button>
+            </>
+          ) : (
+            <button data-action="calibrate-start" onClick={on.onCalibrateStart}>
+              Start walk
+            </button>
+          )}
+        </section>
+      ) : null}
       <form
         className="card"
         id="goals-form"

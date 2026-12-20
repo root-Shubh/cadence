@@ -16,5 +16,12 @@ export interface LiveRoute {
   readonly durationMs: number;
   readonly points: number;
   readonly ignored: number;
+  readonly path: readonly { lat: number; lon: number }[];
 }
-export const IDLE_ROUTE: LiveRoute = { recording: false, distanceM: 0, durationMs: 0, points: 0, ignored: 0 };
+
+/** The stride calibration card on Profile. */
+export interface CalibrationView {
+  readonly walking: { steps: number; distanceM: number } | null;
+  readonly message: string | null;
+}
+export const IDLE_ROUTE: LiveRoute = { recording: false, distanceM: 0, durationMs: 0, points: 0, ignored: 0, path: [] };

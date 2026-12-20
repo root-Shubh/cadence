@@ -1,20 +1,24 @@
 /**
- * Connects the phone's native step sensor to the StepCounterPlugin contract (STEPW-73).
- * Android and iOS each ship a small native plugin named "StepCounter" that only reports raw
- * sensor facts (see web/native/). Everything with a rule in it lives here, where it is tested.
+ * Connects the phone's native step sensor to the StepCounterPlugin contract (STEPW-73, STEPW-80).
+ * Android counts in a background service and hands over its saved days. iOS answers "steps since
+ * midnight" from CoreMotion. Either way the result is merged into the app's own history.
  */
 import { HistoryStore } from "../data/history.ts";
+import { SlotStore } from "../data/slots.ts";
 import type { KeyValueStorage } from "../data/storage.ts";
-import { applyReading, decodeTracker } from "./dayTracker.ts";
-import type { StepCounterPlugin, StepPermission } from "./stepCounter.ts";
+import type { StepCounterPlugin, StepPermission, Slots } from "./stepCounter.ts";
 import { createUnsupportedStepCounter } from "./stepCounter.ts";
+
+export interface NativeDay {
+  dateIso: string;
+  steps: number;
+  slots?: Slots;
+}
 
 /** What the native plugin reports. */
 export type RawReading =
-  /** iOS: CoreMotion answers "steps since local midnight" itself. */
-  | { mode: "sinceMidnight"; steps: number }
-  /** Android: the hardware counter, cumulative since boot, plus an estimate of when the phone booted. */
-  | { mode: "sinceBoot"; value: number; bootTimeMs: number };
+  | { mode: "sinceMidnight"; steps: number; days?: NativeDay[] }
+  | { mode: "service"; counting: boolean; days: NativeDay[] };
 
 export interface NativeStepSource {
   isAvailable(): Promise<{ available: boolean }>;
@@ -25,7 +29,7 @@ export interface NativeStepSource {
   readRaw(): Promise<RawReading>;
 }
 
-const TRACKER_KEY = "cadence.stepTracker";
+const whole = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0;
 
 export function createNativeStepCounter(
   source: NativeStepSource,
@@ -34,6 +38,20 @@ export function createNativeStepCounter(
   now: () => number = Date.now,
 ): StepCounterPlugin {
   const history = new HistoryStore(storage);
+  const slots = new SlotStore(storage);
+  /** Keeps the larger number: an imported or earlier count is never lowered by the sensor. */
+  const merge = (days: readonly NativeDay[]) => {
+    const saved = new Map(history.list().map((d) => [d.dateIso, d.steps]));
+    for (const day of days) {
+      if (!whole(day.steps)) continue;
+      try {
+        if (day.steps > (saved.get(day.dateIso) ?? -1)) history.setSteps(day.dateIso, day.steps);
+      } catch {
+        continue; // a date the history refuses
+      }
+      if (day.slots?.length) slots.set(day.dateIso, day.slots);
+    }
+  };
   return {
     isAvailable: () => source.isAvailable(),
     checkPermission: () => source.checkPermission(),
@@ -42,26 +60,23 @@ export function createNativeStepCounter(
     stop: () => source.stop(),
     async readToday() {
       const today = todayIso();
-      // Without permission the sensor has nothing to say; show what was last saved for today.
       const savedToday = () => history.list().find((d) => d.dateIso === today)?.steps ?? 0;
-      let raw: RawReading;
+      let counting: boolean | undefined;
       try {
-        if ((await source.checkPermission()).status !== "granted") return { stepsToday: savedToday(), readAtMs: now() };
-        raw = await source.readRaw();
+        // Without permission the sensor has nothing to say; show what was last saved.
+        if ((await source.checkPermission()).status === "granted") {
+          const raw = await source.readRaw();
+          if (raw.mode === "sinceMidnight") {
+            merge([...(raw.days ?? []), { dateIso: today, steps: raw.steps }]);
+          } else {
+            counting = raw.counting;
+            merge(raw.days);
+          }
+        }
       } catch {
-        return { stepsToday: savedToday(), readAtMs: now() };
+        // A failed read shows the saved number.
       }
-      if (raw.mode === "sinceMidnight") {
-        const steps = Number.isInteger(raw.steps) && raw.steps >= 0 ? raw.steps : savedToday();
-        if (steps > 0 || savedToday() === 0) history.setSteps(today, steps);
-        return { stepsToday: steps, readAtMs: now() };
-      }
-      const result = applyReading(decodeTracker(storage.get(TRACKER_KEY)), raw, today);
-      storage.set(TRACKER_KEY, JSON.stringify(result.state));
-      if (result.finishedDay) history.setSteps(result.finishedDay.dateIso, result.finishedDay.steps);
-      // Never replace a saved count with a smaller one for the same day (a clock that went backwards reads 0).
-      if (result.stepsToday > 0 || savedToday() === 0) history.setSteps(today, result.stepsToday);
-      return { stepsToday: result.stepsToday, readAtMs: now() };
+      return { stepsToday: savedToday(), readAtMs: now(), ...(counting === undefined ? {} : { counting }) };
     },
   };
 }
@@ -69,6 +84,7 @@ export function createNativeStepCounter(
 /** The shape of the `window.Capacitor` object that Capacitor injects into the app's web view. */
 export interface CapacitorLike {
   isNativePlatform?: () => boolean;
+  getPlatform?: () => string;
   registerPlugin?: <T>(name: string) => T;
 }
 

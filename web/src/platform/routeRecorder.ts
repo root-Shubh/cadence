@@ -52,6 +52,8 @@ export class RouteRecorder {
   private readonly kept: RoutePoint[] = [];
   private total = 0;
   private rejected = 0;
+  /** "too-fast" fixes in a row: this many means the anchor is wrong, not the new fixes. */
+  private jumps = 0;
 
   constructor(options: Partial<RecorderOptions> = {}) {
     this.options = { ...DEFAULT_OPTIONS, ...options };
@@ -60,12 +62,17 @@ export class RouteRecorder {
   /** Offers one fix. Returns null when it was kept, otherwise the reason it was dropped. */
   add(fix: Fix): Rejection | null {
     const reason = this.check(fix);
-    if (reason !== null) {
+    this.jumps = reason === "too-fast" ? this.jumps + 1 : 0;
+    const moved = this.jumps >= 3;
+    if (reason !== null && !moved) {
       this.rejected++;
       return reason;
     }
+    // A lone first point that everything disagrees with is dropped; otherwise the gap is not counted.
+    if (moved && this.kept.length === 1) this.kept.length = 0;
     const last = this.kept.at(-1);
-    if (last) this.total += distanceM(last, fix);
+    if (last && !moved) this.total += distanceM(last, fix);
+    this.jumps = 0;
     this.kept.push({ lat: fix.lat, lon: fix.lon, t: fix.t });
     return null;
   }

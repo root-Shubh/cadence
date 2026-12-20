@@ -1,8 +1,8 @@
 {
   "name": "cadence-web",
   "private": true,
-  "version": "0.0.0",
-  "description": "Cross-platform Cadence (Capacitor). Domain logic, data layer and the web screens; native step counting comes in Phase 4.",
+  "version": "1.0.0",
+  "description": "Offline pedometer for Android, iOS and desktop.",
   "type": "module",
   "scripts": {
     "test": "node --test \"src/**/*.test.ts\" && vitest run",
@@ -14,7 +14,8 @@
     "e2e": "node e2e/ui.e2e.mjs",
     "cap:sync": "npm run build && cap sync",
     "android:debug": "npm run cap:sync && node scripts/gradle.mjs assembleDebug",
-    "desktop:start": "electron desktop/main.cjs"
+    "desktop:start": "electron desktop/main.cjs",
+    "android:release": "npm run cap:sync && node scripts/gradle.mjs bundleRelease assembleRelease"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

@@ -1,14 +1,14 @@
 /**
- * Where GPS fixes come from. The browser build uses navigator.geolocation, which really works on
- * a laptop or phone browser. The Android and iOS apps use the same contract from Capacitor's
- * location plugin once it is installed (needs network); until then the web source also runs
- * inside the app's web view.
+ * Where GPS fixes come from. Android records them in its step service (see device.ts), so routes
+ * continue with the screen off; iOS and browsers use navigator.geolocation while the app is open.
  */
 import type { Fix } from "./routeRecorder.ts";
 
 export interface LocationSource {
   /** Starts watching. Returns a function that stops. Errors are reported as plain words. */
   watch(onFix: (fix: Fix) => void, onError: (message: string) => void): () => void;
+  /** Delivers fixes still waiting on the device. Call before stopping. */
+  drain?(): Promise<void>;
 }
 
 /** The part of `navigator.geolocation` that is used, so tests can supply a fake. */

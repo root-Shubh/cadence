@@ -82,3 +82,14 @@ describe("RouteRecorder", () => {
     assert.equal(r.durationMs, 0);
   });
 });
+
+describe("a wrong first fix", () => {
+  it("is dropped once three fixes in a row agree it was elsewhere", () => {
+    const recorder = new RouteRecorder();
+    recorder.add({ lat: 37.42, lon: -122.08, t: 0, accuracyM: 5 });
+    for (let i = 1; i <= 5; i++) recorder.add({ lat: 51.5 + i * 0.0001, lon: -0.1, t: i * 3000, accuracyM: 5 });
+    assert.equal(recorder.points.length, 3);
+    assert.ok(recorder.points.every((p) => p.lat > 51));
+    assert.ok(recorder.distanceMeters < 30);
+  });
+});

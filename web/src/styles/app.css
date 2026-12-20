@@ -267,3 +267,22 @@ td { padding: var(--space-1) 0; word-break: break-word; }
 .steps li { width: 28px; height: 6px; border-radius: var(--radius-3); background: var(--c-line-strong); }
 .steps li.done { background: var(--c-accent-fill); opacity: 0.55; }
 .steps li.on { background: var(--c-accent-fill); }
+
+/* Five tabs, pattern heat grid, route drawings (STEPW-80). */
+.counting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.heat { display: grid; gap: 2px; }
+.heat-row { display: grid; grid-template-columns: 2.6rem repeat(24, minmax(0, 1fr)); gap: 2px; align-items: center; }
+.heat-cell { aspect-ratio: 1; border-radius: 2px; background: var(--c-line); }
+.heat-cell.level-1 { background: var(--c-heat-1); }
+.heat-cell.level-2 { background: var(--c-heat-2); }
+.heat-cell.level-3 { background: var(--c-heat-3); }
+.heat-cell.level-4 { background: var(--c-heat-4); }
+.axis-label { font-size: var(--text-xs); color: var(--c-muted); }
+.route-map { display: block; width: 100%; height: auto; }
+.route-map .route-line { fill: none; stroke: var(--c-series-1); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.route-map .route-start { fill: var(--c-surface); stroke: var(--c-series-1); stroke-width: 2; }
+.route-map .route-end { fill: var(--c-series-1); }
+.route-map .scale-line { stroke: var(--c-muted); stroke-width: 2; }
+.route-map .tick { fill: var(--c-muted); font: 500 11px var(--font); }
+.screen .chips { flex-wrap: wrap; }
+.route.with-map { flex-direction: column; align-items: stretch; }

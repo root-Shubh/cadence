@@ -266,30 +266,45 @@ try {
   await shot("14-debug-panel.png");
   step("debug panel shows counter state and what is stored");
 
-  // A phone: Capacitor injects window.Capacitor with a native StepCounter plugin.
+  // A phone: Capacitor injects window.Capacitor with the native StepCounter plugin.
   const phone = await ctx.newPage();
   const phoneProblems = [];
   phone.on("pageerror", (e) => phoneProblems.push(String(e)));
   phone.on("console", (m) => m.type() === "error" && phoneProblems.push(m.text()));
   await phone.addInitScript(() => {
-    const boot = 1_700_000_000_000;
-    // The sensor keeps its value when the app restarts, so the fake keeps it in sessionStorage.
+    // The Android service keeps its data when the app restarts, so the fake uses sessionStorage.
+    const saved = (k, v) => (v === undefined ? JSON.parse(sessionStorage.getItem(k) ?? "null") : sessionStorage.setItem(k, JSON.stringify(v)));
+    const today = () => {
+      const d = new Date();
+      return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+    };
     const state = {
-      permission: sessionStorage.getItem("fakePerm") ?? "prompt",
       starts: 0,
-      get value() { return Number(sessionStorage.getItem("fakeValue") ?? 20000); },
-      set value(v) { sessionStorage.setItem("fakeValue", String(v)); },
+      get steps() { return saved("fakeSteps") ?? 0; },
+      set steps(v) { saved("fakeSteps", v); },
+      recording: false,
+      fixes: [],
     };
     window.__fake = state;
     window.Capacitor = {
       isNativePlatform: () => true,
-      registerPlugin: (name) => name === "CadenceWidget" ? { update: async (c) => { (window.__widget ??= []).push(c); } } : ({
+      getPlatform: () => "android",
+      registerPlugin: () => ({
         isAvailable: async () => ({ available: true }),
-        checkPermission: async () => ({ status: state.permission }),
-        requestPermission: async () => { state.permission = "granted"; sessionStorage.setItem("fakePerm", "granted"); return { status: "granted" }; },
-        start: async () => { state.starts++; },
-        stop: async () => {},
-        readRaw: async () => ({ mode: "sinceBoot", value: state.value, bootTimeMs: boot }),
+        checkPermission: async () => ({ status: saved("fakePerm") ?? "prompt" }),
+        requestPermission: async () => { saved("fakePerm", "granted"); return { status: "granted" }; },
+        start: async () => { state.starts++; saved("fakeCounting", true); },
+        stop: async () => { saved("fakeCounting", false); },
+        readRaw: async () => ({
+          mode: "service",
+          counting: saved("fakeCounting") ?? false,
+          days: [{ dateIso: today(), steps: state.steps, slots: state.steps ? [[96, state.steps]] : [] }],
+        }),
+        setGoals: async (g) => { window.__goals = g; },
+        clearSteps: async () => { state.steps = 0; },
+        startRoute: async () => { state.recording = true; state.fixes = []; },
+        readRoute: async ({ from }) => ({ recording: state.recording, fixes: state.fixes.slice(from) }),
+        stopRoute: async () => { state.recording = false; },
       }),
     };
   });
@@ -301,21 +316,52 @@ try {
   await phone.click("[data-action=allow-steps]");
   await phone.waitForSelector("#permission-notice", { state: "detached" });
   assert.equal(await phone.evaluate(() => window.__fake.starts), 1);
-  assert.equal(await phone.innerText("#steps-today"), "0"); // first reading: earlier steps are unknown
-  await phone.evaluate(() => { window.__fake.value += 1234; });
+  await phone.evaluate(() => { window.__fake.steps = 1234; });
   await phone.waitForFunction(() => document.getElementById("steps-today")?.textContent === "1,234", null, { timeout: 8000 });
   await phone.screenshot({ path: OUT + "11-phone-counting.png" });
-  const widget = await phone.evaluate(() => window.__widget.at(-1));
-  assert.equal(widget.title, "1,234 steps");
-  assert.equal(widget.subtitle, "15% of 8,000"); // the daily goal saved earlier in this browser profile
-  assert.equal(widget.steps, 1234);
+  assert.equal(await phone.evaluate(() => window.__goals.daily), 8000); // the goal reaches the widgets
+  await phone.click("[data-action=counting]");
+  await phone.waitForFunction(() => document.querySelector("[data-action=counting]")?.textContent === "Start counting");
+  await phone.click("[data-action=counting]");
+  await phone.waitForFunction(() => document.querySelector("[data-action=counting]")?.textContent === "Stop counting");
   await phone.reload();
   await phone.waitForSelector("#steps-today");
   assert.equal(await phone.innerText("#steps-today"), "1,234"); // survives a restart
-  await phone.evaluate(() => { window.__fake.value += 66; });
-  await phone.waitForFunction(() => document.getElementById("steps-today")?.textContent === "1,300", null, { timeout: 8000 });
+  step("phone: permission, background counting, start and stop");
+
+  await phone.click("[data-tab=pattern]");
+  await phone.waitForSelector("#screen-pattern .chart");
+  assert.match(await phone.innerText("#screen-pattern"), /08:00 to 08:05[\s\S]*1,234 steps/);
+  await phone.screenshot({ path: OUT + "12-phone-pattern.png" });
+  step("pattern: hours, walks and the week grid");
+
+  await phone.click("[data-tab=route]");
+  await phone.click("#route-start");
+  await phone.evaluate(() => {
+    const t = Date.now();
+    window.__fake.fixes.push([51.5, -0.1, t, 5], [51.5005, -0.1, t + 30000, 5], [51.501, -0.099, t + 60000, 5]);
+  });
+  await phone.waitForSelector("#screen-route .route-map", { timeout: 8000 });
+  await phone.click("#route-stop");
+  await phone.waitForFunction(() => document.getElementById("route-message")?.textContent === "Route saved.");
+  assert.equal(await phone.locator("li.route .route-map").count() >= 1, true);
+  await phone.screenshot({ path: OUT + "13-phone-route.png" });
+  step("route: the service's fixes are drawn and saved");
+
+  await phone.click("[data-tab=profile]");
+  await phone.click("[data-action=calibrate-start]");
+  await phone.waitForSelector("[data-action=calibrate-finish]");
+  await phone.evaluate(() => {
+    const t = Date.now();
+    window.__fake.fixes.push([51.5, -0.1, t, 5], [51.5009, -0.1, t + 90000, 5]); // about 100 m
+    window.__fake.steps += 133;
+  });
+  await phone.waitForTimeout(2500);
+  await phone.click("[data-action=calibrate-finish]");
+  await phone.waitForSelector("#calibration-message");
+  assert.match(await phone.innerText("#calibration-message"), /Saved a stride of 75 cm/);
   assert.deepEqual(phoneProblems, []);
-  step("phone: permission prompt, counting, restart keeps the count");
+  step("calibration: stride from a measured walk");
   await phone.close();
 
   await pg.emulateMedia({ colorScheme: "dark" });
