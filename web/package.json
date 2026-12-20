@@ -1,22 +1,40 @@
 {
   "name": "cadence-web",
   "private": true,
-  "version": "0.0.0",
-  "description": "Cross-platform Cadence (Capacitor). Phase 1: ported domain logic and the step counter contract.",
+  "version": "1.0.0",
+  "description": "Offline pedometer for Android, iOS and desktop.",
   "type": "module",
   "scripts": {
-    "test": "node --test \"src/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "test": "node --test \"src/**/*.test.ts\" && vitest run",
+    "typecheck": "tsc --noEmit",
+    "tokens": "node scripts/tokens.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "start": "npm run build && node scripts/serve.mjs",
+    "e2e": "node e2e/ui.e2e.mjs",
+    "cap:sync": "npm run build && cap sync",
+    "android:debug": "npm run cap:sync && node scripts/gradle.mjs assembleDebug",
+    "desktop:start": "electron desktop/main.cjs",
+    "android:release": "npm run cap:sync && node scripts/gradle.mjs bundleRelease assembleRelease"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",
     "@capacitor/core": "^8.6.2",
-    "@capacitor/ios": "^8.6.2"
+    "@capacitor/ios": "^8.6.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.2",
     "@types/node": "^22.0.0",
-    "typescript": "^5.9.0"
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "electron": "^39.0.0",
+    "playwright": "^1.55.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.3.8",
+    "vitest": "^3.2.7"
   },
   "engines": {
     "node": ">=22.18"

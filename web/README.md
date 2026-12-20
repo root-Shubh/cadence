@@ -1,28 +1,30 @@
-# Cadence web layer
+# Cadence app
 
-The cross-platform version of Cadence: web code in a Capacitor shell for Android and
-iOS. This is phase 1 (STEPW-70); the Kotlin app in `../app` is still the shipped app.
+One TypeScript and React app, with native shells.
 
-## What is here
+## Layout
 
-- `src/domain`: step, distance, BMR/RMR, calorie and trend maths, ported from Kotlin
-  with the same tests. No platform imports.
-- `src/platform`: the step counter contract (`stepCounter.ts`), a fallback for the web
-  and tests, and the registration of the native plugin (`index.ts`).
-- `capacitor.config.ts`: offline app, no server URL.
+- `src/domain`: step, distance, calorie, trend, pattern, calibration and route-drawing maths.
+- `src/data`: storage, profiles, goals, history, time slots, routes, CSV.
+- `src/platform`: the step counter, device and location contracts, with browser fallbacks.
+- `src/ui`, `src/app`: React screens and the shell that owns state.
+- `design/tokens.json` generates `src/styles/tokens.css`: the only place colours and sizes live.
+- `android/`: foreground step service, widgets and plugin (Kotlin). `ios/`: CoreMotion plugin
+  (Swift). `desktop/`: Electron window; it has no step sensor.
 
 ## Run
 
 ```sh
 npm install
+npm run dev               # Vite dev server
 npm run typecheck
 npm test
+npm run build
+npm run e2e               # browser test, needs Chrome
+npm run tokens            # after editing design/tokens.json
+npm run android:debug     # APK, needs JDK 21 and an Android SDK
+npm run android:release   # AAB and APK, see ../docs/releasing.md
+npm run desktop:start     # after npm run build
 ```
 
-`npm test` uses Node's built-in test runner (Node 22.18 or newer) and needs no extra
-packages for the domain tests.
-
-## Not here yet
-
-The `android/` and `ios/` shells are generated with `npx cap add android` and
-`npx cap add ios` once the UI exists (STEPW-72). Native step counting is STEPW-73.
+Node 22.18 or newer. iOS builds need macOS with Xcode; CI builds for the simulator unsigned.
