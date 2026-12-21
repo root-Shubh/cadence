@@ -20,7 +20,7 @@ android {
     namespace = "com.cadence"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.cadence"
+        applicationId "com.rootshubh.cadence"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
