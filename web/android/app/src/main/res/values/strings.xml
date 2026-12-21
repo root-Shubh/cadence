@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">Cadence</string>
     <string name="title_activity_main">Cadence</string>
-    <string name="package_name">com.cadence</string>
-    <string name="custom_url_scheme">com.cadence</string>
+    <string name="package_name">com.rootshubh.cadence</string>
+    <string name="custom_url_scheme">com.rootshubh.cadence</string>
     <string name="channel_counting">Step counting</string>
     <string name="counting">Counting in the background</string>
     <string name="recording_route">Counting and recording a route</string>
