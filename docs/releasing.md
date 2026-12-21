@@ -7,10 +7,10 @@
 2. Raise `versionCode` and `versionName` in `web/android/app/build.gradle` (and `web/package.json`).
 3. `cd web && npm run android:release`. The bundle is in
    `android/app/build/outputs/bundle/release/`.
-4. In Play Console: create the app `com.cadence`, enrol in Play App Signing, upload the bundle,
+4. In Play Console: create the app `com.rootshubh.cadence`, enrol in Play App Signing, upload the bundle,
    and use [store-listing.md](store-listing.md). Declare the two foreground service types.
-   Play may refuse the package name `com.cadence` if another app owns it; change
-   `applicationId` before the first upload if so.
+   The ID was changed from `com.cadence`, which was likely taken. It cannot change after
+   the first upload.
 
 ## iOS (App Store)
 
