@@ -20,6 +20,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
@@ -49,6 +50,18 @@ class StepService : Service(), SensorEventListener, LocationListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            if (intent.getBooleanExtra(EXTRA_GUARDED, false)) {
+                val now = System.currentTimeMillis()
+                if (stopTap(StopArm.armedAt(this), now) == StopTap.ARM) {
+                    // The first tap on the widget only arms. Redraw now, and again once the window ends.
+                    StopArm.set(this, now)
+                    Widgets.refresh(this)
+                    Handler(mainLooper).postDelayed({ Widgets.refresh(this) }, STOP_CONFIRM_WINDOW_MS + 200L)
+                    if (!sensing) stopSelf()
+                    return if (sensing) START_STICKY else START_NOT_STICKY
+                }
+            }
+            StopArm.set(this, null)
             StepStore.setCounting(this, false)
             RouteLog.end(this)
             foreground() // a foreground start must be answered before the service may stop
@@ -185,6 +198,9 @@ class StepService : Service(), SensorEventListener, LocationListener {
 
     companion object {
         const val ACTION_STOP = "com.cadence.STOP"
+
+        /** Set by the widget: the service stops only on a second tap, see [stopTap]. */
+        const val EXTRA_GUARDED = "guarded"
         private const val CHANNEL = "counting"
         private const val NOTIFICATION_ID = 1
         private const val BATCH_MICROS = 5_000_000

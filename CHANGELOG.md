@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The Stop button on the Start/Stop widget now needs a second tap within 4 seconds, so one stray
+  tap no longer stops all-day counting (STEPW-82).
+
 ## 1.0.0 - 2026-12-20
 
 First release of Cadence, rebuilt as one app for Android, iOS and desktop (STEPW-69 to STEPW-80).
