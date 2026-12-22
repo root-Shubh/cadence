@@ -9,6 +9,7 @@
     <string name="recording_route">Counting and recording a route</string>
     <string name="start">Start</string>
     <string name="stop">Stop</string>
+    <string name="tap_to_stop">Tap to stop</string>
     <string name="today">Today</string>
     <string name="this_week">This week</string>
     <string name="this_month">This month</string>

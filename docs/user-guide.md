@@ -41,7 +41,9 @@ Android, moving faster than 20 km/h for 20 seconds pauses counting and route poi
 ## Widgets (Android)
 
 Steps today, Start/Stop, and Goals. Start opens Cadence, because Android only allows counting to
-begin while the app is on screen.
+begin while the app is on screen. Stop needs two taps: the first changes the button to "Tap to
+stop" for 4 seconds, and a second tap in that time stops counting. If you do not tap again, the
+button goes back to Stop and counting carries on.
 
 ## How numbers are calculated
 
