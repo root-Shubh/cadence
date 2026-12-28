@@ -1,7 +1,7 @@
 {
   "name": "cadence-web",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Offline pedometer for Android, iOS and desktop.",
   "type": "module",
   "scripts": {

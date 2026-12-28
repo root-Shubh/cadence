@@ -51,11 +51,16 @@ object Widgets {
 
     internal fun toggle(context: Context): RemoteViews {
         val on = StepStore.counting(context)
-        // Stopping goes straight to the service. Starting opens the app: Android may refuse a
-        // foreground start from a widget, and the app can ask for a missing permission.
+        // Stopping goes straight to the service, which wants two taps (see StopGuard). Starting
+        // opens the app: Android may refuse a foreground start from a widget, and the app can ask
+        // for a missing permission.
+        val armed = on && StopArm.armed(context)
         val action = if (on) {
             PendingIntent.getService(
-                context, 11, Intent(context, StepService::class.java).setAction(StepService.ACTION_STOP),
+                context, 11,
+                Intent(context, StepService::class.java)
+                    .setAction(StepService.ACTION_STOP)
+                    .putExtra(StepService.EXTRA_GUARDED, true),
                 PendingIntent.FLAG_IMMUTABLE,
             )
         } else {
@@ -66,7 +71,8 @@ object Widgets {
         }
         return RemoteViews(context.packageName, R.layout.widget_toggle).apply {
             setTextViewText(R.id.widget_title, number(StepStore.stepsOn(context, StepStore.todayIso())))
-            setTextViewText(R.id.widget_button, context.getString(if (on) R.string.stop else R.string.start))
+            val label = if (armed) R.string.tap_to_stop else if (on) R.string.stop else R.string.start
+            setTextViewText(R.id.widget_button, context.getString(label))
             setOnClickPendingIntent(R.id.widget_button, action)
             setOnClickPendingIntent(R.id.widget_root, open(context))
         }
