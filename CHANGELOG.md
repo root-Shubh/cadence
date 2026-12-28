@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 - 2026-12-28
 
 - The Stop button on the Start/Stop widget now needs a second tap within 4 seconds, so one stray
   tap no longer stops all-day counting (STEPW-82).
